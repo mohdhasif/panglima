@@ -25,30 +25,30 @@ const mail = nodemailer.createTransport({
 });
 const templates = {
   submitted: [
-    "Permohonan baharu",
-    "Permohonan diterima. Semak pengesahan e-mel sebelum meluluskan.",
+    "New application",
+    "Check the student's email verification status before approval.",
   ],
   active: [
-    "Pendaftaran berjaya",
-    "Akaun anda telah diluluskan. Anda boleh log masuk sekarang.",
+    "Registration successful",
+    "Your application has been approved. Sign in to open your journal.",
   ],
   rejected: [
-    "Status permohonan",
-    "Permohonan belum diluluskan. Semak sebab dalam akaun atau hubungi mentor.",
+    "Application status",
+    "Your application was not approved. Contact your mentor for details.",
   ],
   reminder: [
-    "Peringatan jurnal",
-    "Tiada catatan terkini. Semak rekod anda atau hubungi mentor jika anda tidak berdagang.",
+    "Journal reminder",
+    "No recent trades were logged. Review your records or contact your mentor.",
   ],
   warning: [
-    "Peringatan akhir",
-    "Semak jurnal sebelum akses digantung. Hubungi mentor jika anda memerlukan pengecualian.",
+    "Final reminder",
+    "Contact your mentor if you need an exception before account suspension.",
   ],
   suspended: [
-    "Akses digantung",
-    "Akaun digantung. Hubungi mentor untuk semakan.",
+    "Account suspended",
+    "Access has been suspended. Contact your mentor for a review.",
   ],
-  reactivated: ["Akses dipulihkan", "Akaun anda telah diaktifkan semula."],
+  reactivated: ["Access restored", "You can sign in again."],
 };
 await sql.connect();
 try {
@@ -68,9 +68,9 @@ try {
         to: admin ? env.ADMIN_EMAIL : r.recipient,
         subject: "Pang Lima | " + subject,
         text:
-          "Salam,\n\n" +
+          "Hello,\n\n" +
           body +
-          (admin ? "\nRujukan pelajar " + r.member : "") +
+          (admin ? "\nStudent reference " + r.member : "") +
           "\n\n" +
           env.APP_URL +
           "\nTeam Pang Lima",

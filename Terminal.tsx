@@ -1,0 +1,1295 @@
+import React, { useState as S, useEffect as E } from "react";
+import {
+  ChartNoAxesCombined,
+  ChartColumnIncreasing,
+  FileChartColumn,
+  BookOpen,
+  Settings,
+  Coins,
+  Trophy,
+  TrendingUp,
+  TriangleAlert,
+  Target,
+  Wallet,
+  ChevronDown,
+  CalendarDays,
+  Bell,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  LogOut,
+  X,
+  Menu,
+  Download,
+  Search,
+  CircleUserRound,
+  Mail,
+  Check,
+  ShieldCheck,
+  LineChart,
+  Layers,
+  Activity,
+  ChartPie,
+  Clock3,
+  ArrowUpRight,
+} from "lucide-react";
+const pages = [
+  "Dashboard",
+  "Analytics",
+  "Reports",
+  "Trade Journal",
+  "Settings",
+];
+const icons = [
+  ChartColumnIncreasing,
+  ChartNoAxesCombined,
+  FileChartColumn,
+  BookOpen,
+  Settings,
+];
+const monthNames = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const fmt = (v: number, d = 2) =>
+  Number(v).toLocaleString("en-US", {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  });
+const money = (v: number) => (v > 0 ? "+" : "") + fmt(v);
+const tone = (n: number) => (n < 0 ? "negative" : n > 0 ? "positive" : "");
+const dec = (v: number) => (v == null ? "—" : fmt(v, v < 10 ? 4 : 2));
+const pad = (n: number) => String(n).padStart(2, "0");
+const label = (d: string) =>
+  monthNames[+d.slice(5, 7) - 1] + " " + Number(d.slice(8));
+const shift = (d: string, n: number) =>
+  new Date(+new Date(d) + 86400000 * n).toISOString().slice(0, 10);
+const sum = (a: any[]) => a.reduce((s, x) => s + x.pnl, 0);
+const unique = (a: string[]) => [...new Set(a)];
+const stat = (a: any[]) => {
+  let net = 0,
+    peak = 0,
+    dd = 0,
+    maxLoss = 0,
+    win = 0,
+    lose = 0;
+  for (const x of [...a].reverse()) {
+    net += x.pnl;
+    peak = Math.max(net, peak);
+    dd = Math.max(dd, peak - net);
+    if (x.pnl > 0) win++;
+    if (x.pnl < 0) lose++;
+    maxLoss = Math.min(x.pnl, maxLoss);
+  }
+  const gross = sum(a.filter((x) => x.pnl > 0)),
+    loss = sum(a.filter((x) => x.pnl < 0)),
+    expect = a.length ? net / a.length : 0;
+  const std = Math.sqrt(
+    a.reduce((s, x) => s + (x.pnl - expect) ** 2, 0) / (a.length || 1),
+  );
+  const rr = a.filter((x) => x.rr != null);
+  return {
+    total: a.length,
+    win,
+    lose,
+    flat: a.length - win - lose,
+    net,
+    rate: a.length ? ((100 * win) / a.length).toFixed(1) + "%" : "—",
+    gross,
+    loss,
+    dd,
+    maxLoss,
+    expect,
+    rr: rr.length ? fmt(rr.reduce((s, x) => s + x.rr, 0) / rr.length) : "—",
+    pf: loss ? fmt(-gross / loss) : "—",
+    sharpe: std ? fmt(expect / std) : "—",
+    recovery: dd ? fmt(net / dd) : "—",
+  };
+};
+function Tabs({ items, value, set }: any) {
+  return (
+    <div className="pl-tabs">
+      {items.map((x: string) => (
+        <button
+          type="button"
+          aria-pressed={x === value}
+          key={x}
+          onClick={() => set(x)}
+        >
+          {x}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Panel({ title, icon: Icon, extra, children, style = "" }: any) {
+  return (
+    <section className={"pl-box " + style}>
+      <div className="pl-between">
+        <h2>
+          {Icon && <Icon />}
+          {title}
+        </h2>
+        {extra}
+      </div>
+      {children}
+    </section>
+  );
+}
+function Mini({ n }: any) {
+  return (
+    <svg className="mini" viewBox="0 0 160 56" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id={"fade" + n} x2="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".47" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {(() => {
+        const l =
+          "M0 50 " +
+          Array.from(
+            { length: 23 },
+            (_, i) =>
+              "L" +
+              (i + 1) * 7 +
+              " " +
+              (46 -
+                i * 1.36 +
+                6 * Math.sin(i * 0.85 + n) +
+                4 * Math.cos(i * 3 + n) -
+                (i === 22 ? 10 : 0)),
+          ).join(" ");
+        return (
+          <>
+            <path d={l + "V56H0Z"} fill={"url(#fade" + n + ")"} />
+            <path d={l} stroke="currentColor" strokeWidth="1.7" fill="none" />
+          </>
+        );
+      })()}
+    </svg>
+  );
+}
+function Metric({ icon: Icon, title, value, sub, n, cls, detail }: any) {
+  return (
+    <div className={"pl-metric m" + n} title={detail}>
+      <Icon />
+      <div>
+        <span>{title}</span>
+        <strong className={cls}>{value}</strong>
+        {sub && <small className="positive">{sub}</small>}
+      </div>
+      <Mini n={n} />
+    </div>
+  );
+}
+function Equity({ list, currency }: any) {
+  let acc = 0;
+  const a = [0, ...list.map((x: any) => (acc += x.pnl))],
+    lo = Math.min(...a),
+    hi = Math.max(...a),
+    y = (n: number) => 165 - (145 * (n - lo)) / (hi - lo || 1),
+    x = (i: number) => (i * 600) / (a.length - 1 || 1);
+  const path = a.map((p, i) => (i ? "L" : "M") + x(i) + "," + y(p)).join(" ");
+  const [hover, set] = S<number | null>(null);
+  if (!list.length) return <p className="blank">No trades in this period</p>;
+  const i = hover === null || hover >= a.length ? a.length - 1 : hover;
+  return (
+    <div className="pl-equity graph">
+      <div>
+        {[
+          hi,
+          (hi - lo) * 0.75 + lo,
+          (hi + lo) / 2,
+          (hi - lo) * 0.25 + lo,
+          lo,
+        ].map((n, k) => (
+          <small key={k}>{fmt(n, 0)}</small>
+        ))}
+      </div>
+      <div className="pl-plot">
+        <svg
+          viewBox="0 0 600 180"
+          preserveAspectRatio="none"
+          onPointerLeave={() => set(null)}
+          onPointerMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            set(
+              Math.max(
+                1,
+                Math.round(((e.clientX - r.left) / r.width) * (a.length - 1)),
+              ),
+            );
+          }}
+        >
+          <defs>
+            <linearGradient id="plfill" x2="0" y2="1">
+              <stop stopColor="#fb1019" stopOpacity=".7" />
+              <stop offset="1" stopColor="#d5001a" stopOpacity=".03" />
+            </linearGradient>
+          </defs>
+          {[20, 56, 92, 128, 164].map((k) => (
+            <path key={k} d={"M0 " + k + "H600"} stroke="#ffffff14" />
+          ))}
+          <path d={path + "V180H0Z"} fill="url(#plfill)" />
+          <path
+            d={path}
+            stroke="#ff2935"
+            strokeWidth="2.4"
+            fill="none"
+            vectorEffect="non-scaling-stroke"
+            style={{ filter: "drop-shadow(0px 0px 4px red)" }}
+          />
+          <path
+            d={"M" + x(i) + " " + y(a[i]) + "V180"}
+            stroke="#ed4452"
+            strokeDasharray="3 4"
+          />
+          <circle
+            cx={x(i)}
+            cy={y(a[i])}
+            r={4}
+            fill="white"
+            stroke="#ff2732"
+            strokeWidth="3"
+          />
+        </svg>
+        <b
+          style={{
+            left: Math.min(100, Math.max(0, x(i) / 6)) + "%",
+            top: y(a[i]) / 1.8 + "%",
+            transform:
+              "translate(" +
+              (i / (a.length - 1) > 0.55 ? "-100%" : "0") +
+              ",-135%)",
+          }}
+        >
+          {hover !== null && label(list[i - 1].day) + " · "}
+          {money(a[i])} {currency}
+        </b>
+        <div className="pl-axis">
+          {unique(
+            [0, 0.24, 0.49, 0.73, 1].map((f) =>
+              label(list[Math.round(f * (list.length - 1))].day),
+            ),
+          ).map((d) => (
+            <span key={d}>{d}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+function Ring({ items, value }: any) {
+  const colors = ["#11c592", "#fe2337", "#898388", "#fabd65", "#859cdb"];
+  let a = 0;
+  const total = items.reduce((s: number, x: any) => s + x[1], 0);
+  return (
+    <div className="pl-ringwrap">
+      <div
+        className="pl-ring"
+        style={{
+          background: total
+            ? "conic-gradient(" +
+              items
+                .map((o: any, i: number) => {
+                  const st = a;
+                  a += (o[1] * 100) / total;
+                  return colors[i % 5] + " " + st + "% " + a + "%";
+                })
+                .join(",") +
+              ")"
+            : "#332c2c",
+        }}
+      >
+        <b>{value}</b>
+      </div>
+      <div>
+        {items.map(([k, n, str]: any, i: number) => (
+          <div key={k} className="pl-key">
+            <i style={{ background: colors[i % 5] }} />
+            {k}
+            <b>{str || n}</b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function Bars({ list, big = false, small = false }: any) {
+  const low = Math.min(0, ...list.map((v: any) => v.net)),
+    hi = Math.max(0, ...list.map((v: any) => v.net)),
+    span = hi - low || 1,
+    zero = (100 * hi) / span;
+  return (
+    <div className={"pl-bars " + (big ? "big" : "") + (small ? " small" : "")}>
+      {!small && (
+        <div className="pl-scale">
+          {[hi, (hi + low) / 2, low].map((v, i) => (
+            <small key={i}>{fmt(v, 0)}</small>
+          ))}
+        </div>
+      )}
+      <div className="pl-cols">
+        <div style={{ top: zero + "%" }} className="pl-base" />
+        {list.map(({ key, net }: any, i: number) => (
+          <div key={i} className="pl-col">
+            <i
+              title={key + " · " + money(net)}
+              className={net < 0 ? "down" : ""}
+              style={{
+                height: (Math.abs(net) * 100) / span + "%",
+                top: zero - (Math.max(0, net) * 100) / span + "%",
+              }}
+            />
+            {(list.length <= 8 ||
+              i === list.length - 1 ||
+              (i % Math.ceil(list.length / 4) === 0 &&
+                i < list.length - 3)) && <small>{key}</small>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function reportPDF(title: string, lines: string[]) {
+  const esc = (x: string) =>
+    x.replace(/[^ -~]/g, " ").replace(/[()\\]/g, "\\$&");
+  const content =
+    "0.56 0.03 0.07 rg 0 745 595 97 re f BT /F 22 Tf 1 1 1 rg 38 795 Td (PANG LIMA   /   " +
+    esc(title) +
+    ") Tj ET\nBT /F 12 Tf 0.1 0.08 0.08 rg 40 700 Td 23 TL " +
+    lines.map((s) => "(" + esc(s) + ") Tj T*").join(" ") +
+    " ET";
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>",
+    "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let doc = "%PDF-1.4\n",
+    refs = "0000000000 65535 f \n";
+  objs.forEach((o, i) => {
+    refs += String(doc.length).padStart(10, "0") + " 00000 n \n";
+    doc += i + 1 + " 0 obj\n" + o + "\nendobj\n";
+  });
+  const pos = doc.length;
+  doc +=
+    "xref\n0 6\n" +
+    refs +
+    "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" +
+    pos +
+    "\n%%EOF";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([doc], { type: "application/pdf" }));
+  a.download = "Pang-Lima-Report.pdf";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+export default function Terminal({
+  user,
+  today,
+  rows,
+  demo,
+  admin,
+  back,
+  edit,
+  add,
+  logout,
+  error,
+  api,
+  reload,
+}: any) {
+  const pk = "pl.preferences." + user.id;
+  const [page, go] = S(0),
+    [side, show] = S(false),
+    [pop, menu] = S(""),
+    [period, periodSet] = S("Monthly"),
+    [date, select] = S(""),
+    [analysis, choose] = S("Performance"),
+    [report, reportSet] = S("Monthly Report"),
+    [from, setFrom] = S("2026-07-01"),
+    [to, setTo] = S("2026-07-31"),
+    [query, search] = S(""),
+    [result, filter] = S("All Trades"),
+    [idx, paginate] = S(0),
+    [pref, settings] = S("Profile"),
+    [notice, tell] = S(""),
+    [options, setOptions] = S<any>(() =>
+      JSON.parse(
+        sessionStorage.getItem(pk) ||
+          '{"Email Notifications":true,"Performance Alerts":true,"Weekly Report":true,"Dark Mode":true}',
+      ),
+    );
+  const info = user.info,
+    currency = info.currency || "USD",
+    current = date || rows[0]?.day || today;
+  const [previous, remember] = S("");
+  E(() => {
+    if (!rows.length) return;
+    if (
+      previous &&
+      rows[0].id !== previous &&
+      !rows.some((x: any) => x.id === previous && x.day === rows[0].day)
+    ) {
+      select(rows[0].day);
+      paginate(0);
+    }
+    remember(rows[0].id);
+  }, [rows]);
+  const m = current.slice(0, 7),
+    md = monthNames[+m.slice(5) - 1] + " " + m.slice(0, 4);
+  const frames = ["Monthly", "Weekly", "Daily"],
+    analytics = [
+      "Performance",
+      "Risk Analysis",
+      "Trading Patterns",
+      "Profit Factor",
+    ],
+    reports = ["Monthly Report", "Weekly Report", "Custom Range"],
+    prefs = ["Profile", "Trading Account", "Notifications", "Appearance"];
+  const frame =
+    page === 2 ? report.split(" ")[0] : page === 3 ? "Monthly" : period;
+  const start =
+    frame === "Custom"
+      ? from
+      : frame === "Monthly"
+        ? m + "-01"
+        : frame === "Weekly"
+          ? shift(current, -6)
+          : current;
+  const end =
+    frame === "Custom"
+      ? to
+      : frame === "Monthly"
+        ? shift(
+            new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 1))
+              .toISOString()
+              .slice(0, 10),
+            -1,
+          )
+        : current;
+  const sorted = [...rows].sort(
+    (a, b) =>
+      b.day.localeCompare(a.day) || (b.time || "").localeCompare(a.time || ""),
+  );
+  const all = sorted.filter((r) => r.side !== "Rest");
+  const entries = sorted.filter((r) => r.day >= start && r.day <= end);
+  const trades = entries.filter((r) => r.side !== "Rest"),
+    list = [...trades].reverse(),
+    s = stat(trades);
+  const monthly = Array.from({ length: +m.slice(5) }, (_, i) => ({
+    key: monthNames[i],
+    net: sum(all.filter((r) => r.day.startsWith(m.slice(0, 5) + pad(i + 1)))),
+  }));
+  const daily =
+    frame === "Daily"
+      ? list.map((e) => ({ key: e.time || "—", net: e.pnl }))
+      : unique(list.map((r) => r.day)).map((day) => ({
+          key: label(day),
+          net: sum(list.filter((r) => r.day === day)),
+        }));
+  const best = [...daily].sort((a, b) => b.net - a.net)[0];
+  let balance = 0,
+    top = 0;
+  const underwater = list.map((x) => {
+    balance += x.pnl;
+    top = Math.max(top, balance);
+    return { key: label(x.day), net: balance - top };
+  });
+  const assets = unique(trades.map((t) => t.symbol))
+    .map((sym) => {
+      const n = trades.filter((r) => r.symbol === sym).length;
+      return [sym, n, fmt((n * 100) / s.total, 1) + "%"];
+    })
+    .sort((a, b) => Number(b[1]) - Number(a[1]));
+  const stats = [
+    ["Total Trades", s.total],
+    ["Winning Trades", s.win],
+    ["Losing Trades", s.lose],
+    ["Breakeven", s.flat],
+  ];
+  const performance = [
+    ["Total Profit", s.gross],
+    ["Total Loss", s.loss],
+    ["Net P&L", s.net],
+  ];
+  const display = entries.filter(
+    (e) =>
+      (result === "All Trades" ||
+        (e.side !== "Rest" &&
+          (result === "Wins"
+            ? e.pnl > 0
+            : result === "Losses"
+              ? e.pnl < 0
+              : e.pnl === 0))) &&
+      [e.symbol, e.side, e.note, e.day]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const size = 10,
+    count = Math.ceil(display.length / size) || 1,
+    at = Math.min(idx, count - 1);
+  const jump = (i: number) => {
+    go(i);
+    menu("");
+    show(false);
+    tell("");
+    window.scrollTo(0, 0);
+  };
+  const saveOptions = async (e: any) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      await api("profile", {
+        name: f.name || info.name,
+        account: f.account || info.account,
+        broker: f.broker || info.broker,
+      });
+      sessionStorage.setItem(pk, JSON.stringify(options));
+      tell("Changes saved for this demo session.");
+      reload();
+    } catch {
+      tell("Could not save your changes.");
+    }
+  };
+  const toggles = (names: string[]) => (
+    <>
+      {names.map((k) => (
+        <button
+          type="button"
+          key={k}
+          className="pl-toggle"
+          aria-pressed={options[k]}
+          onClick={() => setOptions({ ...options, [k]: !options[k] })}
+        >
+          <Mail />
+          {k}
+          <i />
+        </button>
+      ))}
+    </>
+  );
+  const nav = pages.map((name, i) => {
+    const Icon = icons[i];
+    return (
+      <button
+        key={name}
+        aria-current={page === i ? "page" : undefined}
+        onClick={() => jump(i)}
+      >
+        <Icon />
+        <span>{name}</span>
+      </button>
+    );
+  });
+  const picker = (
+    <div className="pl-picker">
+      <CalendarDays />
+      {frame === "Monthly"
+        ? md
+        : frame === "Custom"
+          ? "Custom"
+          : label(current)}
+      <ChevronDown />
+      <input
+        aria-label="Select date"
+        type={frame === "Monthly" ? "month" : "date"}
+        value={frame === "Monthly" ? m : current}
+        onClick={(e) => {
+          try {
+            e.currentTarget.showPicker();
+          } catch {}
+        }}
+        onChange={(e) => {
+          let v = e.target.value;
+          if (!v) return;
+          select(
+            v.length === 7
+              ? shift(
+                  new Date(Date.UTC(+v.slice(0, 4), +v.slice(5), 1))
+                    .toISOString()
+                    .slice(0, 10),
+                  -1,
+                )
+              : v,
+          );
+          paginate(0);
+        }}
+      />
+    </div>
+  );
+  const download = () =>
+    reportPDF(report, [
+      info.name + "     " + start + " to " + end + "     " + currency,
+      "",
+      "Net P&L     " + money(s.net),
+      "Win rate     " + s.rate,
+      ...stats.map(([k, v]) => k + "     " + v),
+      "",
+      "Total profit     " + money(s.gross),
+      "Total loss     " + money(s.loss),
+      "Maximum drawdown     " + money(-s.dd),
+      "Average R:R     " + s.rr,
+      "Profit factor     " + s.pf,
+      "",
+      "Performance by asset",
+      ...assets
+        .slice(0, 7)
+        .map(([k, v, p]) => k + "     " + v + " trades    " + p),
+      "",
+      "Demo data only",
+    ]);
+  const breakdown = (arr: any[]) =>
+    arr.map(([key, v]) => (
+      <div className="pl-pair" key={key}>
+        <span>{key}</span>
+        <b className={tone(v)}>
+          {money(v)} {currency}
+        </b>
+      </div>
+    ));
+  const account = (
+    <div>
+      <h3>Trading Account</h3>
+      <div className="pl-pair">
+        <span>MT5 Account ID</span>
+        <b>{info.account || "12345678"}</b>
+      </div>
+      <div className="pl-pair">
+        <span>Broker</span>
+        <b>{info.broker}</b>
+      </div>
+      <div className="pl-pair">
+        <span>Currency</span>
+        <b>{currency}</b>
+      </div>
+      <div className="pl-pair">
+        <span>Connection</span>
+        <b>Manual · Demo</b>
+      </div>
+    </div>
+  );
+  const logo = (
+    <div className="pl-logo">
+      <div />
+      <b>PANG LIMA</b>
+      <small>TRADING JOURNAL</small>
+    </div>
+  );
+  const cardTitle = page === 0 ? "Dashboard" : pages[page];
+  const trend = (n: number) => (n < 0 ? "negative" : "positive");
+  const chartLegend = (
+    <div className="pl-legend">
+      <i />
+      Profit
+      <i />
+      Loss
+    </div>
+  );
+  return (
+    <div
+      className={"pl " + (!options["Dark Mode"] ? "light" : "")}
+      onClick={() => pop && menu("")}
+    >
+      <aside className={side ? "visible" : ""}>
+        {logo}
+        <nav>{nav}</nav>
+        <div className="pl-foot">
+          {admin ? <button onClick={back}>Back to students</button> : demo}
+          <button onClick={() => jump(4)}>
+            <CircleUserRound />
+            <div>
+              {info.name}
+              <small>● Online</small>
+            </div>
+          </button>
+        </div>
+      </aside>
+      {side && (
+        <button
+          className="pl-screen"
+          aria-label="Close menu"
+          onClick={() => show(false)}
+        />
+      )}
+      <div className="pl-content">
+        <div className="pl-top">
+          <div className="pl-mobile">{logo}</div>
+          <span className="pl-title">{cardTitle}</span>
+          <div className="pl-topend">
+            <button
+              className="pl-bell"
+              aria-label="Notifications"
+              onClick={(e) => {
+                e.stopPropagation();
+                menu(pop === "alerts" ? "" : "alerts");
+              }}
+            >
+              <Bell />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                menu(pop === "account" ? "" : "account");
+              }}
+            >
+              <CircleUserRound />
+              {info.name}
+              <ChevronDown />
+            </button>
+            <button
+              className="pl-menu"
+              aria-label="Menu"
+              onClick={() => show(!side)}
+            >
+              <Menu />
+            </button>
+          </div>
+          {pop && (
+            <div className="pl-pop">
+              {pop === "alerts" ? (
+                <>
+                  <h3>Notifications</h3>
+                  <p>No new alerts.</p>
+                  <button
+                    onClick={() => {
+                      jump(4);
+                      settings("Notifications");
+                    }}
+                  >
+                    Notification settings
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => jump(4)}>Edit Profile</button>
+                  {admin ? (
+                    <button onClick={back}>Back to students</button>
+                  ) : (
+                    demo
+                  )}
+                  <button onClick={logout}>
+                    <LogOut />
+                    Sign out
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        {error}
+        {page === 0 && (
+          <>
+            <div className="pl-hero">
+              <div>
+                <h1>Welcome back, {info.name}!</h1>
+                <span>Track your trading performance and keep improving.</span>
+              </div>
+              <div className="pl-tools">
+                {picker}
+                <Tabs items={frames} value={period} set={periodSet} />
+                <button
+                  aria-label="Next period"
+                  onClick={() => {
+                    const d = new Date(current);
+                    if (frame === "Monthly") {
+                      d.setUTCDate(1);
+                      d.setUTCMonth(d.getUTCMonth() + 2);
+                      d.setUTCDate(0);
+                    } else
+                      d.setUTCDate(
+                        d.getUTCDate() + (frame === "Weekly" ? 7 : 1),
+                      );
+                    select(d.toISOString().slice(0, 10));
+                  }}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+            </div>
+            <div className="pl-metrics">
+              <Metric
+                icon={Coins}
+                n={1}
+                title="Total Trades"
+                value={s.total}
+                sub={s.win + " wins"}
+              />
+              <Metric
+                icon={Trophy}
+                n={2}
+                title="Win Rate"
+                value={s.rate}
+                sub={s.lose + " losses"}
+              />
+              <Metric
+                icon={Wallet}
+                n={3}
+                title="Total Profit / Loss"
+                value={money(s.net) + " " + currency}
+                cls={trend(s.net)}
+              />
+              <Metric
+                icon={ChartColumnIncreasing}
+                n={4}
+                title="Average R:R"
+                value={s.rr}
+              />
+              <Metric
+                icon={TriangleAlert}
+                n={5}
+                title="Max Drawdown"
+                value={money(-s.dd) + " " + currency}
+                cls="negative"
+              />
+            </div>
+            <div className="pl-mid">
+              <Panel title="Equity Curve" icon={ChartNoAxesCombined}>
+                <Equity list={list} currency={currency} />
+              </Panel>
+              <Panel title="Daily Performance" icon={Target}>
+                <Ring items={stats.slice(1)} value={s.rate} />
+              </Panel>
+            </div>
+            <div className="pl-bottom">
+              <Panel
+                title="Daily Performance"
+                icon={Activity}
+                extra={<Tabs items={frames} value={period} set={periodSet} />}
+              >
+                <Bars list={daily} small />
+              </Panel>
+              <Panel title="Performance Summary" icon={Layers}>
+                {breakdown(performance)}
+              </Panel>
+              <Panel
+                title="Recent Trades"
+                icon={Coins}
+                extra={
+                  <button onClick={() => jump(3)}>
+                    View All <ArrowRight />
+                  </button>
+                }
+              >
+                {trades.slice(0, 5).map((r) => (
+                  <button
+                    className="pl-last"
+                    key={r.id}
+                    onClick={() => (admin ? jump(3) : edit(r))}
+                  >
+                    <i />
+                    {r.symbol}
+                    <span>{r.side}</span>
+                    <span>{dec(r.entry)}</span>
+                    <b className={tone(r.pnl)}>{money(r.pnl)}</b>
+                  </button>
+                ))}
+                {!trades.length && <p>No trades</p>}
+              </Panel>
+            </div>
+          </>
+        )}
+        {page === 1 && (
+          <>
+            <div className="pl-tools line">
+              <Tabs items={analytics} value={analysis} set={choose} />
+              {picker}
+            </div>
+            <div className="pl-metrics four">
+              {[
+                [
+                  TrendingUp,
+                  "Profit Factor",
+                  s.pf,
+                  "Gross profit divided by gross loss",
+                ],
+                [
+                  ChartNoAxesCombined,
+                  "Sharpe Ratio",
+                  s.sharpe,
+                  "Per trade, normalized to a fixed starting balance. Zero risk-free rate.",
+                ],
+                [
+                  Activity,
+                  "Recovery Factor",
+                  s.recovery,
+                  "Net profit divided by maximum drawdown",
+                ],
+                [
+                  Target,
+                  "Expectancy",
+                  money(s.expect) + " " + currency,
+                  "Average net P&L per trade",
+                ],
+              ].map(([Icon, title, v, desc]: any, n) => (
+                <Metric
+                  key={title}
+                  title={title}
+                  icon={Icon}
+                  n={n + 1}
+                  value={v}
+                  detail={desc}
+                  cls={n === 3 ? tone(s.expect) : ""}
+                />
+              ))}
+            </div>
+            <Panel
+              title={
+                [
+                  "Performance Overview",
+                  "Drawdown by Trade",
+                  "Trades by Asset",
+                  "Gross Profit and Loss",
+                ][analytics.indexOf(analysis)]
+              }
+              extra={analysis === "Trading Patterns" ? null : chartLegend}
+            >
+              {analysis === "Risk Analysis" ? (
+                <Bars big list={underwater} />
+              ) : (
+                <Bars
+                  big
+                  list={
+                    analysis === "Trading Patterns"
+                      ? assets.map((x) => ({ key: x[0], net: x[1] }))
+                      : analysis === "Profit Factor"
+                        ? [
+                            { key: "Gross profit", net: s.gross },
+                            { key: "Gross loss", net: s.loss },
+                          ]
+                        : daily
+                  }
+                />
+              )}
+            </Panel>
+            <div className="pl-two">
+              <Panel
+                title="Monthly Performance"
+                extra={
+                  <strong className="gold">
+                    {money(s.net)} {currency}
+                  </strong>
+                }
+              >
+                <Bars list={monthly} />
+              </Panel>
+              <Panel title="Asset Performance" icon={ChartPie}>
+                <Ring items={assets} value={assets[0]?.[2] || "—"} />
+              </Panel>
+            </div>
+          </>
+        )}
+        {page === 2 && (
+          <>
+            <div className="pl-tools line">
+              <Tabs items={reports} value={report} set={reportSet} />
+              {frame === "Custom" ? (
+                <>
+                  <input
+                    aria-label="Start date"
+                    type="date"
+                    value={from}
+                    max={to}
+                    onChange={(e) => setFrom(e.target.value)}
+                  />
+                  <input
+                    aria-label="End date"
+                    type="date"
+                    value={to}
+                    min={from}
+                    onChange={(e) => setTo(e.target.value)}
+                  />
+                </>
+              ) : (
+                picker
+              )}
+              <button className="cta" onClick={download}>
+                <Download />
+                Download PDF
+              </button>
+            </div>
+            <Panel title={frame + " Performance Summary"}>
+              <div className="pl-summary">
+                <div>
+                  <strong className={tone(s.net)}>
+                    {money(s.net)} {currency}
+                  </strong>
+                  <h3>{s.rate} Win Rate</h3>
+                  {stats.map(([k, n]) => (
+                    <div className="pl-pair" key={k}>
+                      <span>{k}</span>
+                      <b>{n}</b>
+                    </div>
+                  ))}
+                </div>
+                <Bars big list={frame === "Monthly" ? monthly : daily} />
+              </div>
+            </Panel>
+            <Panel
+              title="Key Insights"
+              icon={Target}
+              extra={
+                <button className="cta" onClick={download}>
+                  Download Report
+                </button>
+              }
+            >
+              <ul>
+                <li>
+                  {s.win} winning trades out of {s.total} · {s.rate} win rate
+                </li>
+                <li>
+                  Largest drawdown: {money(-s.dd)} {currency}
+                </li>
+                <li>
+                  Best {frame === "Daily" ? "trade" : "day"}:{" "}
+                  {best
+                    ? money(best.net) + " " + currency + " (" + best.key + ")"
+                    : "—"}
+                </li>
+              </ul>
+            </Panel>
+          </>
+        )}
+        {page === 3 && (
+          <>
+            <div className="pl-tools line">
+              <Tabs
+                items={["All Trades", "Wins", "Losses", "Breakeven"]}
+                value={result}
+                set={(v: string) => {
+                  filter(v);
+                  paginate(0);
+                }}
+              />
+              <label className="pl-search">
+                <Search />
+                <input
+                  placeholder="Search symbol..."
+                  value={query}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    paginate(0);
+                  }}
+                />
+              </label>
+              {picker}
+            </div>
+            <Panel
+              title="Trade Journal"
+              extra={
+                !admin && (
+                  <div className="pl-tools">
+                    <button onClick={() => add(true)}>No Trade Day</button>
+                    <button className="cta" onClick={() => add()}>
+                      <Plus />
+                      Add trade
+                    </button>
+                  </div>
+                )
+              }
+            >
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "#",
+                        "Date & Time",
+                        "Symbol",
+                        "Type",
+                        "Entry",
+                        "Exit",
+                        "P&L",
+                        "Result",
+                        "Notes",
+                        "",
+                      ].map((k) => (
+                        <th key={k}>{k}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {display.slice(at * size, (at + 1) * size).map((e, i) => (
+                      <tr key={e.id}>
+                        <td>{at * size + i + 1}</td>
+                        <td>
+                          {Number(e.day.slice(8))}{" "}
+                          {monthNames[+e.day.slice(5, 7) - 1]}{" "}
+                          {e.day.slice(0, 4)} {e.time}
+                        </td>
+                        <td>{e.symbol || "—"}</td>
+                        <td>{e.side === "Rest" ? "No Trade" : e.side}</td>
+                        <td>{dec(e.entry)}</td>
+                        <td>{dec(e.exit)}</td>
+                        <td className={tone(e.pnl)}>
+                          {e.pnl == null ? "—" : money(e.pnl)}
+                        </td>
+                        <td>
+                          <em className={tone(e.pnl)}>
+                            {e.pnl == null
+                              ? "—"
+                              : e.pnl > 0
+                                ? "Win"
+                                : e.pnl < 0
+                                  ? "Loss"
+                                  : "Breakeven"}
+                          </em>
+                        </td>
+                        <td className="note">{e.note || "—"}</td>
+                        <td>
+                          {!admin && (
+                            <button onClick={() => edit(e)}>Edit</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!display.length && (
+                <p>No matching entries. Try another month or filter.</p>
+              )}
+              <div className="pl-pager">
+                <span>
+                  {display.length} entries ·{" "}
+                  {fmt(trades.reduce((n, x) => n + x.lot * x.layers, 0))} lots
+                  this month
+                </span>
+                <button disabled={!at} onClick={() => paginate(at - 1)}>
+                  <ChevronLeft />
+                </button>
+                {Array.from({ length: count }, (_, i) => i)
+                  .filter((i) => Math.abs(i - at) < 3)
+                  .map((i) => (
+                    <button
+                      aria-pressed={at === i}
+                      key={i}
+                      onClick={() => paginate(i)}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                <button
+                  disabled={at >= count - 1}
+                  onClick={() => paginate(at + 1)}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+            </Panel>
+          </>
+        )}
+        {page === 4 && (
+          <>
+            <div className="pl-tools line">
+              <Tabs
+                items={prefs}
+                value={pref}
+                set={(v: string) => {
+                  settings(v);
+                  tell("");
+                }}
+              />
+            </div>
+            <form onSubmit={saveOptions} className="pl-settings">
+              <div className="pl-two">
+                {pref === "Profile" && (
+                  <>
+                    <Panel title="Profile">
+                      <div className="pl-user">
+                        <CircleUserRound />
+                        <div>
+                          <h2>{info.name}</h2>
+                          <p>{user.email}</p>
+                          <em className="positive">{user.status}</em>
+                        </div>
+                      </div>
+                      {!admin && (
+                        <button
+                          type="button"
+                          onClick={() => settings("Edit Profile")}
+                        >
+                          Edit Profile
+                        </button>
+                      )}
+                    </Panel>
+                    <Panel title="Account Details" icon={ShieldCheck}>
+                      {account}
+                    </Panel>
+                  </>
+                )}
+                {pref === "Edit Profile" && (
+                  <Panel title="Edit Profile">
+                    <label>
+                      Full name
+                      <input
+                        required
+                        name="name"
+                        defaultValue={info.name}
+                        minLength={2}
+                        maxLength={80}
+                      />
+                    </label>
+                    <p>{user.email}</p>
+                  </Panel>
+                )}
+                {pref === "Trading Account" && (
+                  <Panel title="Trading Account">
+                    <label>
+                      MT5 Account ID
+                      <input
+                        name="account"
+                        defaultValue={info.account || "12345678"}
+                      />
+                    </label>
+                    <label>
+                      Broker
+                      <input
+                        name="broker"
+                        required
+                        defaultValue={info.broker}
+                      />
+                    </label>
+                    <p>Currency · {currency}</p>
+                  </Panel>
+                )}
+                {(pref === "Notifications" || pref === "Profile") && (
+                  <Panel title="Preferences">
+                    {toggles([
+                      "Email Notifications",
+                      "Performance Alerts",
+                      "Weekly Report",
+                    ])}
+                  </Panel>
+                )}
+                {(pref === "Appearance" || pref === "Profile") && (
+                  <Panel title="Appearance">
+                    {toggles(["Dark Mode"])}
+                    <div className="pl-pair">
+                      <span>Language</span>
+                      <b>English</b>
+                    </div>
+                  </Panel>
+                )}
+              </div>
+              {!admin && (
+                <div className="pl-tools line">
+                  <span role="status">
+                    {notice || "Demo preferences only. No emails are sent."}
+                  </span>
+                  <button className="cta">
+                    <Check />
+                    Save Changes
+                  </button>
+                </div>
+              )}
+            </form>
+          </>
+        )}
+      </div>
+      <nav className="pl-dock">{nav}</nav>
+    </div>
+  );
+}

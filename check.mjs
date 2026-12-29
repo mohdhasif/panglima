@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 const b = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 820 } });
-  p.setDefaultTimeout(60000);
+  p.setDefaultTimeout(12000);
   p.on("pageerror", (e) => console.log(e.message));
   p.on("console", (m) => {
     if (m.type() === "error") console.log(m.text());
@@ -18,19 +18,53 @@ try {
   console.log("loaded");
   await p.waitForSelector(".graph");
   await p.screenshot({ path: "desktop.png", fullPage: true });
-  await btn("Rekod trade");
+  for (const k of ["48", "68.8%", "+1,248.50 USD", "1.87", "-320.75 USD"])
+    await p
+      .locator(".pl-metrics")
+      .getByText(k, { exact: true })
+      .first()
+      .waitFor();
+  if ((await p.locator("html").getAttribute("lang")) !== "en")
+    throw Error("English required");
+  await btn("Weekly");
+  await btn("Daily");
+  await btn("Monthly");
+  await btn("Analytics");
+  await p.getByText("Performance Overview", { exact: true }).waitFor();
+  await p.screenshot({ path: "analytics.png", fullPage: true });
+  for (const item of ["Risk Analysis", "Trading Patterns", "Profit Factor"])
+    await btn(item);
+  await btn("Reports");
+  await p.getByText(/Best day: .*246.50/).waitFor();
+  const pending = p.waitForEvent("download");
+  await btn("Download PDF");
+  const file = await pending;
+  console.log("PDF:", file.suggestedFilename(), await file.failure());
+  await p.screenshot({ path: "reports.png", fullPage: true });
+  await btn("Settings");
+  await p.screenshot({ path: "settings.png", fullPage: true });
+  await btn("Appearance");
+  await btn("Dark Mode");
+  await btn("Dark Mode");
+  await btn("Save Changes");
+  await btn("Trade Journal");
+  await p.screenshot({ path: "journal.png", fullPage: true });
+  await btn("Losses");
+  await btn("All Trades");
+  await btn("Add trade");
   await p.fill("[name=symbol]", "EURUSD");
   await p.fill("[name=pnl]", "20");
-  await btn("Sahkan");
+  await btn("Confirm");
   await p.waitForSelector("text=+20.00");
   await btn("Edit");
-  await btn("Padam");
-  await btn("Sahkan");
+  await btn("Remove");
+  await btn("Confirm");
   await p.waitForSelector(".overlay", { state: "detached" });
+  await p.locator(".pl-metrics, .pl-pager").first().waitFor();
   await p.reload();
   await p.waitForSelector(".graph");
-  await btn("Daftar");
-  const user = "uji" + Date.now();
+  await btn("Sign up");
+  const user = "test" + Date.now();
   for (const [k, v] of Object.entries({
     name: user,
     username: user,
@@ -41,18 +75,31 @@ try {
   }))
     await p.fill("[name=" + k + "]", v);
   await p.check("[type=checkbox]");
-  await btn("Hantar permohonan");
-  await btn("Simulasi sahkan e-mel");
-  await p.getByText("Menunggu kelulusan", { exact: true }).waitFor();
+  await btn("Submit application");
+  await btn("Simulate email verification");
+  await p.getByText("Awaiting approval", { exact: true }).waitFor();
   await btn("Admin");
   const row = p.locator("article").filter({ hasText: user });
-  await row.getByText("Luluskan").click();
-  await btn("Sahkan");
-  await row.getByText("Aktif", { exact: true }).waitFor();
-  await p.locator(".demo").getByText("Pelajar", { exact: true }).click();
+  await row.getByText("Approve").click();
+  await btn("Confirm");
+  await row.getByText("Active", { exact: true }).waitFor();
+  await p.locator(".demo").getByText("Student", { exact: true }).click();
   await p.setViewportSize({ width: 390, height: 844 });
   await p.waitForSelector(".graph");
-  await p.screenshot({ path: "mobile.png", fullPage: true });
+  await p.screenshot({ path: "mobile.png", fullPage: false });
+  for (const tab of [
+    "Analytics",
+    "Reports",
+    "Trade Journal",
+    "Settings",
+    "Dashboard",
+  ]) {
+    await p.locator(".pl-dock").getByText(tab, { exact: true }).click();
+    if (
+      await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    )
+      throw Error("Overflow: " + tab);
+  }
   console.log(
     "PASS registration, verify, approval, add, remove. Mobile width:",
     await p.evaluate(() => document.documentElement.scrollWidth),

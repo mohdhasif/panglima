@@ -1,31 +1,28 @@
 # Pang Lima Trading Journal
 
-Versi awal untuk semakan mentor dan pelajar. Gunakan data rekaan sahaja dalam demo.
+[Open the interactive preview](https://panglima-preview-c76e032.vercel.app)
 
-## Demo Windows
+This English demo covers the student dashboard, analytics, PDF reports, manual trade journal, profile preferences and mentor approvals. Use fictional details only. No email or broker integration is active.
 
-Node 22.24 atau versi serasi diperlukan. Untuk salinan baharu, jalankan `npm ci` sekali. Klik start.cmd atau jalankan `npm run dev`, kemudian buka http://127.0.0.1:5182. Pelayan demo hanya untuk localhost. Jangan dedahkan melalui tunnel atau rangkaian awam. Pangkalan data PGlite dalam .demo-db-panglima disimpan pada PC dan dikecualikan daripada Git. Demo membenarkan pertukaran identiti tanpa kata laluan. Fail build produksi tidak menyediakan laluan demo.
+## Run locally
 
-1. Pilih Daftar. Masukkan maklumat rekaan dan pilih simulasi sahkan e-mel.
-2. Pilih Admin dan tapis Menunggu kelulusan. Luluskan pelajar atau tolak dengan sebab. Peti simulasi menunjukkan rekod pemberitahuan. Akaun contoh Amir boleh digunakan melalui Pelajar.
-3. Rekod trade yang sudah ditutup. Satu rekod dikira satu trade. Lot bagi setiap lapisan didarab bilangan lapisan. Gunakan rekod berasingan bagi saiz lapisan berbeza. Kadar menang termasuk trade pulang modal dalam jumlah rekod. P&L bersih dimasukkan sendiri dalam mata wang akaun.
-4. No Trade Day memerlukan sebab. Ia tidak boleh digabung dengan trade pada tarikh sama. Ia tidak memutuskan tempoh tidak aktif secara lalai.
-5. Admin boleh menetapkan peringatan 3 hari, amaran 4 hari dan sekatan 5 hari. Hari penuh dikira dari tarikh kelulusan atau selepas tarikh trade terakhir, termasuk Sabtu dan Ahad, mengikut Asia/Kuala_Lumpur. Log masuk sahaja tidak dikira. Semak permintaan pengecualian secara manual. Semakan berjadual memerlukan worker. Demo tidak menjalankan worker secara automatik.
+Use Node.js 22.24 or compatible, then run `npm ci` and `npm run dev`. Open http://127.0.0.1:5182. The demo keeps data in sessionStorage in the current tab. Closing the tab ends the session. To test the older local PostgreSQL simulator separately, set VITE_LOCAL_DB=true for development. That simulator does not support all preview fields and is restricted to localhost.
 
-## Ujian
+## Student and mentor flows
 
-Jalankan npm test untuk pengasingan akses, pendaftaran, sekatan dan jurnal pada Postgres sementara. npm run typecheck dan npm run build menyemak klien. Dengan pelayan demo dan Chrome dipasang, node check.mjs mencuba aliran desktop dan mobile. Ujian ini mencipta satu pelajar rekaan pada setiap larian. Jangan jalankan terhadap data sebenar.
+- Dashboard opens with July 2026 sample trades. Select a date and a daily, weekly or monthly view. Weekly periods cover the selected date and the preceding six days. Equity Curve shows cumulative net P&L for the selected period.
+- Analytics uses closed entries. Profit factor divides gross gains by absolute gross losses. Recovery factor divides net P&L by maximum peak-to-trough drawdown. Sharpe is an unannualized per-trade ratio assuming constant starting capital and zero risk-free rate. Expectancy is net P&L divided by trade count. Asset shares use trade counts.
+- Reports lets you select periods and download a PDF summary. Trade Journal lets you search, filter and edit entries. Each closed entry counts as one trade. Each entry's volume is the lot size multiplied by its layers.
+- Use Sign up to simulate a new application and email verification. Admin reviews verified applicants and can approve, reject or suspend. On mobile, open the menu to switch roles. No Trade Day is a note, not a trade. The default rules use all calendar days in Malaysia with reminders on days 3 and 4, followed by suspension on day 5. The preview does not run background jobs.
 
-## Database Pang Lima
+## Development and verification
 
-Schema panglima sudah dipasang dalam projek whatsapplink. Jangan jalankan semula schema.sql atau migrasi asal. Gunakan fail ini sebagai rujukan untuk pangkalan data kosong. Lima jadual baharu hanya merujuk sesama sendiri. RLS diaktifkan dan akses API bersama ditutup. Jangan guna Supabase Auth projek bersama, jangan beri akses ke role authenticated, dan jangan dedahkan schema ini melalui Data API.
+Run `npm test`, `npm run typecheck`, `npm run build` and `npm run build:preview`. To exercise Chrome against the deployed demo set PREVIEW_URL to the URL above and run `node check.mjs`. The browser test checks the metrics, navigation, PDF download, registration, approvals, editing and mobile layout. Screenshots are excluded from Git.
 
-Demo tempatan memakai PGlite dan tidak menghantar data keluar. Integrasi produksi memerlukan backend yang mengesahkan identiti pelajar secara berasingan, memilih actor_id daripada sesi sah dan memanggil panglima.api melalui sambungan PostgreSQL terhad. Jangan sekali-kali menerima actor_id terus daripada klien. Login Supabase lama tidak boleh digunakan untuk projek ini. Worker belum dijadualkan. PANGLIMA_DATABASE_URL mesti merujuk kepada sambungan server khusus dengan hak minimum dalam panglima. SMTP dan penerima admin perlu disahkan dahulu. Semakan beban dan keselamatan produksi masih diperlukan.
+The public GitHub repository mohdhasif/panglima is linked to panglima-preview-c76e032 on Vercel. Changes to main deploy the preview automatically. GitHub Actions runs separately. Do not commit secrets or customer data.
 
-## GitHub
+## Database isolation
 
-Repo public [mohdhasif/panglima](https://github.com/mohdhasif/panglima) disambungkan ke projek Vercel panglima-preview-c76e032. Push ke main mencetuskan deployment automatik ke [demo Pang Lima](https://panglima-preview-c76e032.vercel.app). GitHub Actions menguji kod dan kedua-dua build secara berasingan. Vercel tidak menunggu keputusan Actions. Jangan masukkan data sebenar atau rahsia dalam repo atau demo.
+The panglima schema is already installed in the shared whatsapplink project. Do not reapply schema.sql or historical migrations. The five tables have RLS and no links to legacy tables. Do not use shared Auth or expose this schema through the Data API. Production requires an isolated backend that derives the actor UUID from a verified session rather than client input. Do not connect the demo to production data.
 
-## Preview Vercel
-
-Gunakan npm run build:preview dan hidangkan folder dist-preview sahaja. Mod preview menggunakan sessionStorage dalam tab browser masing-masing. Gunakan data rekaan sahaja. Tiada e-mel sebenar, API demo atau akses Supabase. Tetapan vercel.json memilih build ini untuk Vercel. Data demo hilang apabila sesi tab tamat. npm run build kekal berasingan untuk kerja produksi. Arahan PREVIEW_URL dengan node check.mjs menguji preview dan memastikan tiada fetch/XHR semasa aliran demo.
+The optional worker is not scheduled. PANGLIMA_DATABASE_URL must point to a restricted server connection with only the required permissions in panglima. Configure SMTP, sender and admin addresses separately. Review security and load before accepting students.

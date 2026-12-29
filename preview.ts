@@ -1,5 +1,6 @@
 // Isolated sample mode. No server requests, passwords or real mail.
-const key = "panglima.preview.v1";
+import { examples } from "./examples";
+const key = "panglima.preview.v2";
 const iso = (n = 0) =>
   new Date(Date.now() + 8 * 3600000 - n * 86400000).toISOString().slice(0, 10);
 const sample = (
@@ -27,23 +28,11 @@ const sample = (
 });
 const initial = (student: string, admin: string) => ({
   members: [
-    sample(student, "Amir Hakimi"),
+    sample(student, "Sihat Minders"),
     sample(admin, "Mentor", true),
     sample("alya", "Alya Zain", false, "pending"),
   ],
-  entries: Array.from({ length: 45 }, (_, i) => ({
-    id: "trade" + i,
-    owner: student,
-    day: iso(i),
-    side: i % 2 ? "Sell" : "Buy",
-    symbol: ["XAUUSD", "EURUSD", "GBPUSD"][i % 3],
-    lot: 0.1,
-    layers: (i % 3) + 1,
-    pnl: +(([2, 3].includes(i % 5) ? -38 : 52) + Math.sin(i * 2) * 22).toFixed(
-      2,
-    ),
-    note: "Demo",
-  })),
+  entries: examples(student),
   rules: { reminder: 3, warning: 4, blockday: 5, weekdays: false, rest: false },
   mail: [
     {
@@ -102,6 +91,15 @@ export function previewApi(
   if (!me) throw Error("session");
   if (op === "me")
     return save({ ...me, today: iso(), restActive: db.rules.rest });
+  if (op === "profile") {
+    me.info = {
+      ...me.info,
+      name: p.name,
+      broker: p.broker,
+      account: p.account,
+    };
+    return save(true);
+  }
   if (op === "verify" && me.status === "verify") {
     me.status = "pending";
     return save(true);
@@ -203,7 +201,7 @@ export function previewApi(
       losses,
       volume,
       net,
-      rows: page(rows),
+      rows: p.full ? rows : page(rows),
       series: [...daily].slice(0, 90).map(([day, net]) => ({ day, net })),
     };
   }
@@ -236,6 +234,10 @@ export function previewApi(
         layers: rest ? null : +p.layers,
         pnl: rest ? null : +p.pnl,
         note: p.note,
+        time: p.time,
+        entry: p.entry ? +p.entry : null,
+        exit: p.exit ? +p.exit : null,
+        rr: p.rr ? +p.rr : null,
       });
     }
     return save(true);
