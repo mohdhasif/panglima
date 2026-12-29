@@ -24,7 +24,7 @@ Demo tempatan memakai PGlite dan tidak menghantar data keluar. Integrasi produks
 
 ## GitHub
 
-Sasaran repo peribadi mohdhasif/panglima. Workflow dalam .github/workflows/check.yml menjalankan ujian dan build sahaja. Tiada deployment automatik atau penghantaran email dalam CI.
+Repo public [mohdhasif/panglima](https://github.com/mohdhasif/panglima) disambungkan ke projek Vercel panglima-preview-c76e032. Push ke main mencetuskan deployment automatik ke [demo Pang Lima](https://panglima-preview-c76e032.vercel.app). GitHub Actions menguji kod dan kedua-dua build secara berasingan. Vercel tidak menunggu keputusan Actions. Jangan masukkan data sebenar atau rahsia dalam repo atau demo.
 
 ## Preview Vercel
 
