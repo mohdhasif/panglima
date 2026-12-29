@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.demo-db/
+.env*
+*.log
+*.png
+*.zip
+.demo-db-panglima/
