@@ -23,10 +23,14 @@ import {
   X,
 } from "lucide-react";
 import "./style.css";
+import { previewApi } from "./preview";
+const preview = import.meta.env.MODE === "preview";
 const env = import.meta.env,
-  demo = env.DEV && !env.VITE_SUPABASE_URL;
+  demo = preview || (env.DEV && !env.VITE_SUPABASE_URL);
 const db =
-  demo || !env.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL.includes("avckysyinlnefzdhnfpg")
+  demo ||
+  !env.VITE_SUPABASE_URL ||
+  env.VITE_SUPABASE_URL.includes("avckysyinlnefzdhnfpg")
     ? null
     : createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY);
 const student = "11111111-1111-4111-8111-111111111111",
@@ -127,6 +131,7 @@ function App() {
     }
   }
   async function api(op: string, p: any = {}) {
+    if (preview) return previewApi(id, op, p, student, admin);
     if (demo) {
       const r = await fetch("/_demo", {
         method: "POST",
@@ -233,6 +238,14 @@ function App() {
   const demos = demo && (
     <div className="demo">
       <b>DEMO</b>
+      {preview && (
+        <small>
+          {t(
+            "Data rekaan sahaja. Disimpan dalam tab ini.",
+            "Sample data only. Saved in this tab.",
+          )}
+        </small>
+      )}
       <button onClick={() => session(student)}>
         {t("Pelajar", "Student")}
       </button>
@@ -295,7 +308,8 @@ function App() {
       }
     });
   }
-  if (!demo && !db) return <p>Production access requires an isolated Pang Lima backend.</p>;
+  if (!demo && !db)
+    return <p>Production access requires an isolated Pang Lima backend.</p>;
   if (!id)
     return (
       <div className="auth">

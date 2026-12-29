@@ -6,3 +6,6 @@ dist/
 *.png
 *.zip
 .demo-db-panglima/
+
+dist-preview/
+.vercel/

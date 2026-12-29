@@ -9,7 +9,12 @@ try {
   });
   const btn = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
-  await p.goto("http://127.0.0.1:5182", { waitUntil: "domcontentloaded" });
+  const target = process.env.PREVIEW_URL || "http://127.0.0.1:5182";
+  const calls = [];
+  p.on("request", (r) => {
+    if (["fetch", "xhr"].includes(r.resourceType())) calls.push(r.url());
+  });
+  await p.goto(target, { waitUntil: "domcontentloaded" });
   console.log("loaded");
   await p.waitForSelector(".graph");
   await p.screenshot({ path: "desktop.png", fullPage: true });
@@ -22,6 +27,8 @@ try {
   await btn("Padam");
   await btn("Sahkan");
   await p.waitForSelector(".overlay", { state: "detached" });
+  await p.reload();
+  await p.waitForSelector(".graph");
   await btn("Daftar");
   const user = "uji" + Date.now();
   for (const [k, v] of Object.entries({
@@ -50,6 +57,8 @@ try {
     "PASS registration, verify, approval, add, remove. Mobile width:",
     await p.evaluate(() => document.documentElement.scrollWidth),
   );
+  if (process.env.PREVIEW_URL && calls.length)
+    throw Error("Unexpected data request: " + calls.join(","));
 } finally {
   await b.close();
 }

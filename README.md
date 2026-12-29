@@ -25,3 +25,7 @@ Demo tempatan memakai PGlite dan tidak menghantar data keluar. Integrasi produks
 ## GitHub
 
 Sasaran repo peribadi mohdhasif/panglima. Workflow dalam .github/workflows/check.yml menjalankan ujian dan build sahaja. Tiada deployment automatik atau penghantaran email dalam CI.
+
+## Preview Vercel
+
+Gunakan npm run build:preview dan hidangkan folder dist-preview sahaja. Mod preview menggunakan sessionStorage dalam tab browser masing-masing. Gunakan data rekaan sahaja. Tiada e-mel sebenar, API demo atau akses Supabase. Tetapan vercel.json memilih build ini untuk Vercel. Data demo hilang apabila sesi tab tamat. npm run build kekal berasingan untuk kerja produksi. Arahan PREVIEW_URL dengan node check.mjs menguji preview dan memastikan tiada fetch/XHR semasa aliran demo.
