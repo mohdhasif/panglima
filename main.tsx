@@ -1,6 +1,5 @@
 import React, { useState as S, useEffect as E } from "react";
 import { createRoot } from "react-dom/client";
-import { createClient } from "@supabase/supabase-js";
 import {
   LayoutDashboard,
   BookOpen,
@@ -35,12 +34,17 @@ const preview =
 const cloud = preview && location.protocol === "https:";
 const env = import.meta.env,
   demo = preview || (env.DEV && !env.VITE_SUPABASE_URL);
+// Supabase is loaded only when a real backend is configured, so the demo
+// bundle does not download it.
 const db =
   demo ||
   !env.VITE_SUPABASE_URL ||
   env.VITE_SUPABASE_URL.includes("avckysyinlnefzdhnfpg")
     ? null
-    : createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY);
+    : (await import("@supabase/supabase-js")).createClient(
+        env.VITE_SUPABASE_URL,
+        env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      );
 const student = "11111111-1111-4111-8111-111111111111",
   admin = "22222222-2222-4222-8222-222222222222";
 const fmt = (n: number) =>
@@ -137,6 +141,8 @@ function App() {
     [rev, V] = S(0),
     [open, O] = S(false),
     [msg, G] = S("");
+  // Profile for the current user and reload counter; reused across tab changes.
+  const meCache = React.useRef<{ key: string; m: any } | null>(null);
   const mentor = me?.mentor,
     who = chosen || me;
   function go(k: string, c: any = null) {
@@ -221,7 +227,12 @@ function App() {
     if (!id) return;
     let live = true;
     (async () => {
-      const m = await api("me");
+      const key = id + ":" + rev;
+      const m =
+        meCache.current?.key === key
+          ? meCache.current.m
+          : await api("me");
+      meCache.current = { key, m };
       if (!live) return;
       M(m);
       if (m.status !== "active") return;
