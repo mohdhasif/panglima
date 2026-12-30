@@ -368,7 +368,11 @@ function App() {
           : tab === "reset"
             ? await db!.auth.updateUser({ password })
             : tab === "resend"
-              ? await db!.auth.resend({ type: "signup", email })
+              ? await db!.auth.resend({
+                  type: "signup",
+                  email,
+                  options: { emailRedirectTo: url },
+                })
               : await db!.auth.signInWithPassword({ email, password });
       if (error) throw error;
       if (tab === "reset") await logout();
