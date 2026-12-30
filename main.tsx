@@ -31,6 +31,7 @@ const preview =
   (import.meta.env.DEV &&
     !import.meta.env.VITE_SUPABASE_URL &&
     import.meta.env.VITE_LOCAL_DB !== "true");
+const cloud = preview && location.protocol === "https:";
 const env = import.meta.env,
   demo = preview || (env.DEV && !env.VITE_SUPABASE_URL);
 const db =
@@ -127,6 +128,17 @@ function App() {
     }
   }
   async function api(op: string, p: any = {}) {
+    if (cloud) {
+      const r = await fetch("/api/journal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op, id, p }),
+        cache: "no-store",
+      });
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error);
+      return data;
+    }
     if (preview) return previewApi(id, op, p, student, admin);
     if (demo) {
       const r = await fetch("/_demo", {
@@ -189,6 +201,14 @@ function App() {
       live = false;
     };
   }, [id, tab, page, rev, filter, range, chosen]);
+  E(() => {
+    if (!cloud || !id) return;
+    const update = () => {
+      if (!document.hidden) V((v) => v + 1);
+    };
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [id]);
   function reload() {
     H(null);
     V((x) => x + 1);
@@ -218,7 +238,7 @@ function App() {
   const demos = demo && (
     <div className="demo">
       <b>DEMO</b>
-      {preview && <small>{"Sample data only. Saved in this tab."}</small>}
+      {preview && <small>{"Use fictional details only."}</small>}
       <button onClick={() => session(student)}>{"Student"}</button>
       <button onClick={() => session(admin)}>Admin</button>
       <button
@@ -295,7 +315,13 @@ function App() {
                   : "Sign in"}
           </h1>
           {demos}
-          {demo && <p>{"Local simulation. Use fictional information only."}</p>}
+          {demo && (
+            <p>
+              {
+                "Use fictional information only. Online demo data is stored for up to seven days. No email will be sent."
+              }
+            </p>
+          )}
           {msg && <p>{msg}</p>}
           {(!demo || signup) && (
             <form key={tab} onSubmit={auth}>
@@ -381,11 +407,21 @@ function App() {
         </section>
       </div>
     );
-  if (!me)
+  if (!me || (tab === "home" && me.status === "active" && !data && !err))
     return (
       <div className="auth">
         <Brand />
-        {alert || <p>{"Loading…"}</p>}
+        {alert || <p>{"Loading journal…"}</p>}
+        {err && (
+          <button
+            onClick={() => {
+              A("");
+              reload();
+            }}
+          >
+            Retry
+          </button>
+        )}
         {demos}
         <button onClick={logout}>{"Exit"}</button>
       </div>
@@ -476,6 +512,7 @@ function App() {
       {tab === "home" && (!mentor || chosen) ? (
         <Terminal
           key={who.id}
+          cloud={cloud}
           user={who}
           today={me.today}
           rows={data?.rows || []}

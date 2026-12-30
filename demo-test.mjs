@@ -7,7 +7,7 @@ try {
     "create role anon;create role authenticated;create role service_role;",
   );
   await d.exec(fs.readFileSync("schema.sql", "utf8"));
-  await d.exec(fs.readFileSync("demo-db.sql", "utf8"));
+  await d.exec(fs.readFileSync("demo-db.sql", "utf8"));await d.exec(fs.readFileSync("demo-cohort.sql","utf8"));
   const a = "a".repeat(64),
     b = "b".repeat(64),
     user = "11111111-1111-4111-8111-111111111111",
@@ -57,7 +57,7 @@ try {
     id,
   );
   assert.equal((await call("me", {}, id)).info.name, "Student Two");
-  assert.equal((await call("members", {}, admin)).length, 3);
+  assert.equal((await call("members", {}, admin)).length, 8);
   assert.equal((await call("journal", { id: user }, id)).rows.length, 0);
   assert.equal((await call("inbox", {}, admin)).length, 2);
   await assert.rejects(call("members", {}, user));

@@ -14,6 +14,7 @@ import {
   ChevronDown,
   CalendarDays,
   Bell,
+  RefreshCw,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -134,7 +135,19 @@ function Panel({ title, icon: Icon, extra, children, style = "" }: any) {
     </section>
   );
 }
-function Mini({ n }: any) {
+function Mini({ n, values = [] }: any) {
+  if (values.length < 2) return null;
+  const low = Math.min(...values),
+    span = Math.max(...values) - low || 1;
+  const path = values
+    .map(
+      (v: number, i: number) =>
+        (i ? "L" : "M") +
+        (i * 160) / (values.length - 1) +
+        " " +
+        (53 - ((v - low) * 48) / span),
+    )
+    .join(" ");
   return (
     <svg className="mini" viewBox="0 0 160 56" preserveAspectRatio="none">
       <defs>
@@ -144,20 +157,7 @@ function Mini({ n }: any) {
         </linearGradient>
       </defs>
       {(() => {
-        const l =
-          "M0 50 " +
-          Array.from(
-            { length: 23 },
-            (_, i) =>
-              "L" +
-              (i + 1) * 7 +
-              " " +
-              (46 -
-                i * 1.36 +
-                6 * Math.sin(i * 0.85 + n) +
-                4 * Math.cos(i * 3 + n) -
-                (i === 22 ? 10 : 0)),
-          ).join(" ");
+        const l = path;
         return (
           <>
             <path d={l + "V56H0Z"} fill={"url(#fade" + n + ")"} />
@@ -168,7 +168,16 @@ function Mini({ n }: any) {
     </svg>
   );
 }
-function Metric({ icon: Icon, title, value, sub, n, cls, detail }: any) {
+function Metric({
+  values,
+  icon: Icon,
+  title,
+  value,
+  sub,
+  n,
+  cls,
+  detail,
+}: any) {
   return (
     <div className={"pl-metric m" + n} title={detail}>
       <Icon />
@@ -177,7 +186,7 @@ function Metric({ icon: Icon, title, value, sub, n, cls, detail }: any) {
         <strong className={cls}>{value}</strong>
         {sub && <small className="positive">{sub}</small>}
       </div>
-      <Mini n={n} />
+      <Mini n={n} values={values} />
     </div>
   );
 }
@@ -387,6 +396,7 @@ function reportPDF(title: string, lines: string[]) {
 }
 export default function Terminal({
   user,
+  cloud,
   today,
   rows,
   demo,
@@ -407,8 +417,8 @@ export default function Terminal({
     [date, select] = S(""),
     [analysis, choose] = S("Performance"),
     [report, reportSet] = S("Monthly Report"),
-    [from, setFrom] = S("2026-07-01"),
-    [to, setTo] = S("2026-07-31"),
+    [from, setFrom] = S((rows[0]?.day || today).slice(0, 7) + "-01"),
+    [to, setTo] = S(rows[0]?.day || today),
     [query, search] = S(""),
     [result, filter] = S("All Trades"),
     [idx, paginate] = S(0),
@@ -416,7 +426,9 @@ export default function Terminal({
     [notice, tell] = S(""),
     [options, setOptions] = S<any>(() =>
       JSON.parse(
-        sessionStorage.getItem(pk) ||
+        (cloud
+          ? JSON.stringify(user.info.options)
+          : sessionStorage.getItem(pk)) ||
           '{"Email Notifications":true,"Performance Alerts":true,"Weekly Report":true,"Dark Mode":true}',
       ),
     );
@@ -496,6 +508,31 @@ export default function Terminal({
     top = Math.max(top, balance);
     return { key: label(x.day), net: balance - top };
   });
+  const sparks: number[][] = [[], [], [], [], []];
+  let wins = 0,
+    profit = 0,
+    high = 0,
+    rr = 0,
+    rc = 0;
+  list.forEach((r, i) => {
+    wins += Number(r.pnl > 0);
+    profit += r.pnl;
+    high = Math.max(high, profit);
+    if (r.rr != null) {
+      rc++;
+      rr += r.rr;
+    }
+    if (
+      i % Math.max(1, Math.ceil(list.length / 50)) === 0 ||
+      i === list.length - 1
+    ) {
+      sparks[0].push(i + 1);
+      sparks[1].push(wins / (i + 1));
+      sparks[2].push(profit);
+      if (rc) sparks[3].push(rr / rc);
+      sparks[4].push(profit - high);
+    }
+  });
   const assets = unique(trades.map((t) => t.symbol))
     .map((sym) => {
       const n = trades.filter((r) => r.symbol === sym).length;
@@ -545,9 +582,10 @@ export default function Terminal({
         name: f.name || info.name,
         account: f.account || info.account,
         broker: f.broker || info.broker,
+        options,
       });
-      sessionStorage.setItem(pk, JSON.stringify(options));
-      tell("Changes saved for this demo session.");
+      if (!cloud) sessionStorage.setItem(pk, JSON.stringify(options));
+      tell(cloud ? "Saved to your demo workspace." : "Saved in this tab.");
       reload();
     } catch {
       tell("Could not save your changes.");
@@ -654,7 +692,7 @@ export default function Terminal({
       <h3>Trading Account</h3>
       <div className="pl-pair">
         <span>MT5 Account ID</span>
-        <b>{info.account || "12345678"}</b>
+        <b>{info.account || "—"}</b>
       </div>
       <div className="pl-pair">
         <span>Broker</span>
@@ -666,7 +704,7 @@ export default function Terminal({
       </div>
       <div className="pl-pair">
         <span>Connection</span>
-        <b>Manual · Demo</b>
+        <b>Manual journal</b>
       </div>
     </div>
   );
@@ -677,6 +715,10 @@ export default function Terminal({
       <small>TRADING JOURNAL</small>
     </div>
   );
+  const refresh = () => {
+    tell("");
+    reload();
+  };
   const cardTitle = page === 0 ? "Dashboard" : pages[page];
   const trend = (n: number) => (n < 0 ? "negative" : "positive");
   const chartLegend = (
@@ -701,7 +743,7 @@ export default function Terminal({
             <CircleUserRound />
             <div>
               {info.name}
-              <small>● Online</small>
+              <small>{cloud ? "● Database demo" : "● Local demo"}</small>
             </div>
           </button>
         </div>
@@ -718,8 +760,17 @@ export default function Terminal({
           <div className="pl-mobile">{logo}</div>
           <span className="pl-title">{cardTitle}</span>
           <div className="pl-topend">
+            {cloud && (
+              <button
+                aria-label="Refresh from database"
+                title="Refresh from database"
+                onClick={refresh}
+              >
+                <RefreshCw />
+              </button>
+            )}
             <button
-              className="pl-bell"
+              className={user.events?.length ? "pl-bell" : ""}
               aria-label="Notifications"
               onClick={(e) => {
                 e.stopPropagation();
@@ -751,7 +802,15 @@ export default function Terminal({
               {pop === "alerts" ? (
                 <>
                   <h3>Notifications</h3>
-                  <p>No new alerts.</p>
+                  {user.events?.length ? (
+                    user.events.map((e: any) => (
+                      <p key={e.id}>
+                        {e.event} · {e.created.slice(0, 10)}
+                      </p>
+                    ))
+                  ) : (
+                    <p>No new alerts.</p>
+                  )}
                   <button
                     onClick={() => {
                       jump(4);
@@ -811,6 +870,7 @@ export default function Terminal({
             <div className="pl-metrics">
               <Metric
                 icon={Coins}
+                values={sparks[0]}
                 n={1}
                 title="Total Trades"
                 value={s.total}
@@ -818,6 +878,7 @@ export default function Terminal({
               />
               <Metric
                 icon={Trophy}
+                values={sparks[1]}
                 n={2}
                 title="Win Rate"
                 value={s.rate}
@@ -825,6 +886,7 @@ export default function Terminal({
               />
               <Metric
                 icon={Wallet}
+                values={sparks[2]}
                 n={3}
                 title="Total Profit / Loss"
                 value={money(s.net) + " " + currency}
@@ -832,12 +894,14 @@ export default function Terminal({
               />
               <Metric
                 icon={ChartColumnIncreasing}
+                values={sparks[3]}
                 n={4}
                 title="Average R:R"
                 value={s.rr}
               />
               <Metric
                 icon={TriangleAlert}
+                values={sparks[4]}
                 n={5}
                 title="Max Drawdown"
                 value={money(-s.dd) + " " + currency}
@@ -1239,10 +1303,7 @@ export default function Terminal({
                   <Panel title="Trading Account">
                     <label>
                       MT5 Account ID
-                      <input
-                        name="account"
-                        defaultValue={info.account || "12345678"}
-                      />
+                      <input name="account" defaultValue={info.account || ""} />
                     </label>
                     <label>
                       Broker

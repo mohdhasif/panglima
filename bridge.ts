@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
     if (!/^[a-f0-9]{64}$/.test(sid) || typeof op !== "string" || !p)
       return result({ error: "invalid" }, 400);
     const [row] =
-      await sql`select panglima.demo_request(${sid}::text,${op}::text,${actor || ""}::text,${JSON.stringify(p)}::jsonb) as payload`;
+      await sql`select panglima.demo_request(${sid}::text,${op}::text,${actor || ""}::text,${JSON.stringify(p)}::text::jsonb) as payload`;
     return result(row.payload);
   } catch (e) {
     const code = e?.code || "connection";

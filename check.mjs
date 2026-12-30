@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 const b = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 820 } });
-  p.setDefaultTimeout(12000);
+  p.setDefaultTimeout(30000);
   p.on("pageerror", (e) => console.log(e.message));
   p.on("console", (m) => {
     if (m.type() === "error") console.log(m.text());
@@ -56,6 +56,10 @@ try {
   await p.fill("[name=pnl]", "20");
   await btn("Confirm");
   await p.waitForSelector("text=+20.00");
+  await p.reload();
+  await p.waitForSelector(".graph");
+  await btn("Trade Journal");
+  await p.waitForSelector("text=+20.00");
   await btn("Edit");
   await btn("Remove");
   await btn("Confirm");
@@ -104,7 +108,10 @@ try {
     "PASS registration, verify, approval, add, remove. Mobile width:",
     await p.evaluate(() => document.documentElement.scrollWidth),
   );
-  if (process.env.PREVIEW_URL && calls.length)
+  if (
+    process.env.PREVIEW_URL &&
+    calls.some((url) => !url.endsWith("/api/journal"))
+  )
     throw Error("Unexpected data request: " + calls.join(","));
 } finally {
   await b.close();

@@ -6,7 +6,7 @@ This English demo covers the student dashboard, analytics, PDF reports, manual t
 
 ## Run locally
 
-Use Node.js 22.24 or compatible, then run `npm ci` and `npm run dev`. Open http://127.0.0.1:5182. The demo keeps data in sessionStorage in the current tab. Closing the tab ends the session. To test the older local PostgreSQL simulator separately, set VITE_LOCAL_DB=true for development. That simulator does not support all preview fields and is restricted to localhost.
+Use Node.js 22.24 or compatible, then run `npm ci` and `npm run dev`. Open http://127.0.0.1:5182. The local demo keeps data in sessionStorage. The hosted demo uses isolated Supabase workspaces keyed by a seven-day HttpOnly cookie. Do not enter real personal data. To test the older local PostgreSQL simulator separately, set VITE_LOCAL_DB=true for development. That simulator does not support all preview fields and is restricted to localhost.
 
 ## Student and mentor flows
 
@@ -23,6 +23,6 @@ The public GitHub repository mohdhasif/panglima is linked to panglima-preview-c7
 
 ## Database isolation
 
-The panglima schema is already installed in the shared whatsapplink project. Do not reapply schema.sql or historical migrations. The five tables have RLS and no links to legacy tables. Do not use shared Auth or expose this schema through the Data API. Production requires an isolated backend that derives the actor UUID from a verified session rather than client input. Do not connect the demo to production data.
+The panglima schema is already installed in the shared whatsapplink project. Do not reapply schema.sql or historical migrations. The five tables have RLS and no links to legacy tables. Do not use shared Auth or expose this schema through the Data API. Production requires an isolated backend that derives the actor UUID from a verified session rather than client input. The new demo-db.sql migration is applied once. demo_workspace, demo_person and demo_trade are separate from all real records. The template contains 96 synthetic trades. Each workspace stores only its changes. The Edge Function uses a private server credential with its SHA-256 digest deployed separately. Never commit the bridge credential. Run node demo-test.mjs to test the SQL in an empty PGlite database. Do not connect this simulated role switcher to production data.
 
 The optional worker is not scheduled. PANGLIMA_DATABASE_URL must point to a restricted server connection with only the required permissions in panglima. Configure SMTP, sender and admin addresses separately. Review security and load before accepting students.

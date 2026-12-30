@@ -1046,7 +1046,7 @@ body {
   .pl-bottom > section:last-child {
     grid-column: auto;
   }
-  .pl-topend button:nth-child(2) {
+  .pl-topend button:has(.lucide-chevron-down) {
     display: none;
   }
   .pl-top {
