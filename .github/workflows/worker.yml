@@ -1,8 +1,9 @@
 name: Pang Lima worker
 on:
-  schedule:
-    # Every hour, UTC. Reminders are de-duplicated, so repeat runs send nothing new.
-    - cron: "0 * * * *"
+  # Paused until the production database and secrets are ready. To run every hour
+  # (UTC), uncomment. Reminders are de-duplicated, so repeat runs send nothing new.
+  # schedule:
+  #   - cron: "0 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
