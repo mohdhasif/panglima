@@ -1,8 +1,29 @@
 // Email delivery for rows queued in panglima.mail. Used by worker.mjs.
+import { escape, layout } from "./email-design.mjs";
 const money = (n) =>
   (n > 0 ? "+" : "") +
   Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const settings = "\n\nYou can turn this off in Settings > Notifications.";
+const off = "You can turn this off in Settings > Notifications.",
+  settings = "\n\n" + off;
+const weekly = (d) => [
+  ["Trades", d.trades],
+  ["Wins / losses", d.wins + " / " + d.losses],
+  ["Win rate", Math.round((d.wins * 1000) / d.trades) / 10 + "%"],
+  ["Net P&L", money(d.net) + " " + d.currency],
+  ["Best trade", money(d.best) + " " + d.currency],
+  ["Worst trade", money(d.worst) + " " + d.currency],
+];
+// Small heading above the title; other events use "YOUR ACCOUNT".
+const labels = {
+  submitted: "FOR ADMIN",
+  reminder: "YOUR JOURNAL",
+  warning: "YOUR JOURNAL",
+  contest_open: "CONTEST",
+  contest_won: "CONTEST",
+  streak: "RISK ALERT",
+  dayloss: "RISK ALERT",
+  weekly: "PERFORMANCE",
+};
 const templates = {
   submitted: () => [
     "New application",
@@ -44,15 +65,28 @@ const templates = {
     [
       `Your trading week, ${d.from} to ${d.to}`,
       "",
-      `Trades: ${d.trades}`,
-      `Wins / losses: ${d.wins} / ${d.losses}`,
-      `Win rate: ${Math.round((d.wins * 1000) / d.trades) / 10}%`,
-      `Net P&L: ${money(d.net)} ${d.currency}`,
-      `Best trade: ${money(d.best)} ${d.currency}`,
-      `Worst trade: ${money(d.worst)} ${d.currency}`,
+      ...weekly(d).map((row) => row.join(": ")),
     ].join("\n") + settings,
   ],
 };
+
+export function emailHtml(event, data, { appUrl, member }) {
+  const [title, body] = templates[event](data);
+  const report = event === "weekly";
+  const main = body.replace(settings, "");
+  const paragraphs = [report ? main.split("\n")[0] : main];
+  if (member) paragraphs.push("Student reference: " + member);
+  return layout({
+    preview: escape(paragraphs[0]),
+    label: labels[event] || "YOUR ACCOUNT",
+    title: escape(title),
+    paragraphs: paragraphs.map(escape),
+    rows: report ? weekly(data).map((row) => row.map(escape)) : [],
+    button: member ? "Review applications" : "Open Pang Lima",
+    url: escape(appUrl),
+    footer: body.endsWith(settings) ? escape(off) : "",
+  });
+}
 
 // Claims one row at a time, so overlapping runs cannot send it twice. Rows with
 // email=false were queued for the app and push only.
@@ -79,6 +113,7 @@ export async function sendEmails(query, send, { from, adminEmail, appUrl }) {
           "\n\n" +
           appUrl +
           "\nTeam Pang Lima",
+        html: emailHtml(r.event, r.data || {}, { appUrl, member: admin && r.member }),
         messageId: "<pl-" + r.id + "@" + new URL(appUrl).hostname + ">",
       });
     } catch (e) {
