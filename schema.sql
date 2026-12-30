@@ -18,7 +18,7 @@ create table panglima.entry(id uuid primary key, owner uuid references panglima.
  (side<>'Rest' and symbol ~ '^[A-Z0-9._/-]{1,20}$' and lot>0 and layers between 1 and 10000 and pnl is not null and lot is not null and layers is not null))));
 create index journal on panglima.entry(owner,day desc,created desc);
 create unique index rest_once on panglima.entry(owner,day) where side='Rest';
-create table panglima.mail(id bigint generated always as identity primary key,recipient text, event text, member uuid references panglima.member on delete cascade,detail text, created timestamptz default now(),sent timestamptz,attempt int default 0,due timestamptz default now(),pushed timestamptz,unique(recipient,event,member,detail));
+create table panglima.mail(id bigint generated always as identity primary key,recipient text, event text, member uuid references panglima.member on delete cascade,detail text, created timestamptz default now(),sent timestamptz,attempt int default 0,due timestamptz default now(),pushed timestamptz,email boolean not null default true,data jsonb,unique(recipient,event,member,detail));
 create table panglima.push(endpoint text primary key check(length(endpoint)<=1000 and endpoint ~ '^https://(fcm[.]googleapis[.]com|[a-z0-9.-]+[.]push[.]services[.]mozilla[.]com|[a-z0-9.-]+[.]push[.]apple[.]com|[a-z0-9.-]+[.]notify[.]windows[.]com)/'),member uuid not null references panglima.member on delete cascade,keys jsonb not null check(coalesce(length(keys->>'p256dh') between 40 and 200 and length(keys->>'auth') between 10 and 100,false)),created timestamptz default now());
 create index push_member on panglima.push(member);
 create table panglima.rules(singleton boolean primary key default true check(singleton), reminder int not null default 3, warning int not null default 4, blockday int not null default 5, weekdays boolean not null default false, rest boolean not null default false, check(reminder>=1 and warning>reminder and blockday>warning and blockday<=90));
@@ -30,8 +30,15 @@ alter table panglima.rules enable row level security;
 alter table panglima.audit enable row level security;
 alter table panglima.mail enable row level security;
 alter table panglima.push enable row level security;
-create function panglima.enqueue(u uuid,ev text,msg text,admin boolean default false) returns void language sql as $$
-insert into panglima.mail(recipient,event,member,detail) select case when admin then 'ADMIN' else email end,ev,id,msg from panglima.member where id=u on conflict do nothing$$;
+-- Settings are on unless the student turned them off.
+create function panglima.wants(info jsonb,setting text) returns boolean language sql immutable as $$
+select (info->'options'->>setting) is distinct from 'false'$$;
+-- Queues one notice for the app, push and email. Turning email off only stops
+-- reminders, alerts and reports: decisions about the account are always emailed.
+create function panglima.enqueue(u uuid,ev text,msg text,admin boolean default false,extra jsonb default null) returns void language sql as $$
+insert into panglima.mail(recipient,event,member,detail,data,email) select case when admin then 'ADMIN' else m.email end,ev,m.id,msg,extra,
+admin or ev not in ('reminder','warning','streak','dayloss','weekly') or panglima.wants(m.info,'Email Notifications')
+from panglima.member m where m.id=u and not exists(select from panglima.mail x where x.member=u and x.event=ev and x.detail=msg and (x.recipient='ADMIN')=admin) on conflict do nothing$$;
 create function panglima.on_application() returns trigger language plpgsql set search_path='' as $$
 begin
  perform panglima.enqueue(new.id,'submitted',new.id::text,true);
@@ -58,17 +65,40 @@ begin
  end if;
  end loop;
 end$$;
+-- Performance alerts after a trade dated today or yesterday. Older entries are
+-- journal catch-up. Each losing streak and each day is announced once.
+create function panglima.performance(u uuid,dt date) returns void language plpgsql as $$
+declare m panglima.member; n int; first uuid; net numeric; base numeric;
+begin
+ select * into m from panglima.member where id=u;
+ if dt<panglima.today()-1 or not panglima.wants(m.info,'Performance Alerts') then return;end if;
+ with t as (select e.id,e.pnl,row_number() over(order by e.day desc,e."time" desc nulls last,e.created desc,e.id) pos from panglima.entry e where e.owner=u and e.side<>'Rest')
+ select count(*),(array_agg(t.id order by t.pos desc))[1] into n,first from t where t.pos<coalesce((select min(w.pos) from t w where w.pnl>=0),2147483647);
+ if n>=3 then perform panglima.enqueue(u,'streak',first::text);end if;
+ select sum(e.pnl),(array_agg(e.capital order by e."time",e.created) filter(where e.capital is not null))[1] into net,base from panglima.entry e where e.owner=u and e.day=dt and e.side<>'Rest';
+ if net<0 and -net>=base*0.05 then
+ perform panglima.enqueue(u,'dayloss',dt::text,false,jsonb_build_object('day',dt,'net',net,'percent',round(-net*100/base,1),'currency',m.info->>'currency'));
+ end if;
+end$$;
+-- Last week's summary, from Monday 8 am. Students without trades are covered by
+-- the inactivity reminders instead.
+create function panglima.weekly(at timestamp default now() at time zone 'Asia/Kuala_Lumpur') returns void language sql as $$
+select panglima.enqueue(m.id,'weekly',w.mon::text,false,jsonb_build_object('from',w.mon,'to',w.mon+6,'trades',s.trades,'wins',s.wins,'losses',s.losses,'net',s.net,'best',s.best,'worst',s.worst,'currency',m.info->>'currency'))
+from (select date_trunc('week',at)::date-7 mon) w cross join panglima.member m cross join lateral
+(select count(*) trades,count(*) filter(where e.pnl>0) wins,count(*) filter(where e.pnl<0) losses,sum(e.pnl) net,max(e.pnl) best,min(e.pnl) worst from panglima.entry e where e.owner=m.id and e.side<>'Rest' and e.day between w.mon and w.mon+6) s
+where at>=date_trunc('week',at)+interval '8 hours' and not m.mentor and m.status='active' and s.trades>0 and panglima.wants(m.info,'Weekly Report')$$;
 create function panglima.api(actor_id uuid,op text,p jsonb default '{}') returns jsonb language plpgsql security invoker set search_path='' as $$
 declare me panglima.member; m panglima.member; u uuid; result jsonb; dt date; n int:=greatest(0,coalesce((p->>'page')::int,0)); st text; v int;
 begin
  select * into me from panglima.member where id=actor_id for update;
  if not found then raise exception 'Unauthorized';end if;
  if op='me' then return to_jsonb(me)||jsonb_build_object('today',panglima.today(),'restActive',(select rest from panglima.rules),
- 'events',(select coalesce(jsonb_agg(t order by t.id desc),'[]') from (select e.id,e.event,e.created from panglima.mail e where e.created>now()-interval '7 days' and case when me.mentor then e.recipient='ADMIN' else e.member=me.id and e.recipient<>'ADMIN' end order by e.id desc limit 20)t),
+ 'events',(select coalesce(jsonb_agg(t order by t.id desc),'[]') from (select e.id,e.event,e.created,e.data from panglima.mail e where e.created>now()-interval '7 days' and case when me.mentor then e.recipient='ADMIN' else e.member=me.id and e.recipient<>'ADMIN' end order by e.id desc limit 20)t),
  'reminder',(select reminder from panglima.rules),'blockday',(select blockday from panglima.rules),
  'gap',case when me.status='active' and not me.mentor then panglima.gap(me.id,panglima.today()) end,
  'inactive',case when me.mentor then (select coalesce(jsonb_agg(t order by t.ts desc),'[]') from (select sm.id,sm.email,sm.info->>'name' name,a.created ts from panglima.audit a join panglima.member sm on sm.id=a.member where a.actor is null and a.event='suspended' and sm.status='suspended' and a.created>now()-interval '7 days')t) end); end if;
  if me.status<>'active' then raise exception 'No access';end if;
+ if op='contest' then return panglima.contests('production',me.mentor,p);end if;
  u:=me.id;
  if op='subscribe' then
  insert into panglima.push(endpoint,member,keys) values(p->>'endpoint',u,jsonb_build_object('p256dh',p->'keys'->>'p256dh','auth',p->'keys'->>'auth'))
@@ -123,6 +153,7 @@ begin
  insert into panglima.entry(id,owner,day,"time",symbol,side,capital,balance,rr,lot,layers,pnl,note) values((p->>'key')::uuid,u,dt,nullif(p->>'time','')::time,upper(p->>'symbol'),p->>'side',(p->>'capital')::numeric,(p->>'balance')::numeric,nullif(p->>'rr','')::numeric,(p->>'lot')::numeric,(p->>'layers')::int,(p->>'pnl')::numeric,p->>'note')
  on conflict(id) do update set day=excluded.day,"time"=excluded."time",symbol=excluded.symbol,side=excluded.side,capital=excluded.capital,balance=excluded.balance,rr=excluded.rr,lot=excluded.lot,layers=excluded.layers,pnl=excluded.pnl,note=excluded.note where panglima.entry.owner=u;
  if not found then raise exception 'Not saved';end if;
+ if p->>'side'<>'Rest' then perform panglima.performance(u,dt);end if;
  return 'true';
  elsif op='profile' and not me.mentor then
  if length(p->>'broker')>120 or length(p->>'account')>40 then raise exception 'Invalid profile';end if;

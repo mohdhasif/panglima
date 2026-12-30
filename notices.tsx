@@ -6,7 +6,14 @@ const labels: Record<string, string> = {
   rejected: "Application not approved",
   suspended: "Account suspended",
   reactivated: "Access restored",
+  streak: "3 losing trades in a row. Review your plan",
 };
+const textOf = ({ event, data: d }: any) =>
+  event === "dayloss" && d
+    ? `Daily loss of ${d.percent}% (${d.net} ${d.currency})`
+    : event === "weekly" && d
+      ? `Week ${d.from} to ${d.to}: ${d.trades} trades, ${d.wins} wins, net ${d.net} ${d.currency}`
+      : labels[event] || event;
 export const inactiveText = (user: any) =>
   user.gap != null && user.gap >= user.reminder
     ? `No journal entry for ${user.gap} day${user.gap === 1 ? "" : "s"}. Your access will be blocked on day ${user.blockday} without a trade.`
@@ -20,7 +27,7 @@ export function alertsOf(user: any): { id: string; text: string }[] {
       .filter((e: any) => !["reminder", "warning"].includes(e.event))
       .map((e: any) => ({
         id: String(e.id),
-        text: (labels[e.event] || e.event) + " · " + e.created.slice(0, 10),
+        text: textOf(e) + " · " + e.created.slice(0, 10),
       })),
   ];
 }

@@ -74,8 +74,8 @@ create policy worker_mail on panglima.mail for select to panglima_worker using(t
 create policy worker_mail_update on panglima.mail for update to panglima_worker using(true);
 create policy worker_push on panglima.push for select to panglima_worker using(true);
 create policy worker_push_delete on panglima.push for delete to panglima_worker using(true);
--- Always uses today's date, so the worker cannot choose a date to suspend people.
-create function panglima.run_checks() returns void language sql security definer set search_path='' as $$select panglima.check_days(panglima.today())$$;
+-- Always uses the current time, so the worker cannot choose a date to suspend people.
+create function panglima.run_checks() returns void language sql security definer set search_path='' as $$select panglima.check_days(panglima.today());select panglima.weekly()$$;
 
 revoke all on function panglima.on_signup(),panglima.on_login_change(),panglima.make_mentor(text),panglima.run_checks() from public,anon,authenticated,service_role;
 grant execute on function panglima.run_checks() to panglima_worker;

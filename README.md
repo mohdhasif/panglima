@@ -33,4 +33,12 @@ To appoint the first mentor, register in the app, confirm the email, then run `s
 
 production-test.mjs checks this setup in PGlite with a stand-in for Supabase Auth. Repeat the signup and login checks on the real project before accepting students.
 
+Students control three settings. Email Notifications stops reminder, alert and report emails, never emails about approval or suspension. Performance Alerts reports three losses in a row or a daily loss of 5% of that day's first capital, for trades dated today or yesterday. Weekly Report summarises the previous Monday to Sunday from Monday 8 am Malaysia time, if there were trades. All of them also appear under the bell and by push. The demo does not send them.
+
 The worker connects as panglima_worker, which cannot log in until you set a password privately. Put its connection string, without an sslmode parameter, in PANGLIMA_DATABASE_URL and the project's CA certificate in PANGLIMA_DATABASE_CA. Configure SMTP, sender and admin addresses separately. Review security and load before accepting students.
+
+## Contest
+
+Students open Contest to see the current leaderboard and Past Winners. In Admin, choose Contest and Create contest. Only active students qualify. Dates are inclusive in Malaysia. The numeric minimum and category are enforced automatically. Additional written rules require mentor review. Growth uses total P&L divided by the sum of recorded trade capital and skips trades without capital. Consistency counts distinct trade days. A lucky draw gives each eligible username one chance. Scores update every 30 seconds until the mentor publishes the result after the closing date. Publishing freezes the leaderboard and cannot be repeated. The online demo isolates browser sessions and simulates notifications.
+
+For a fresh production installation apply schema.sql and contest.sql before production.sql. The demo uses contest.sql and demo-contest.sql after demo-capital.sql. Never apply demo migrations to production. The production mail worker handles contest_open and contest_won events. Run node contest-test.mjs to exercise permissions, scoring, notifications and publication in a temporary database.

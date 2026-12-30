@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { deliver } from "./push.mjs";
+import { sendEmails } from "./emails.mjs";
 const db = new PGlite();
 await db.exec(`
 create role anon;create role authenticated;create role service_role;create role supabase_auth_admin;
@@ -125,12 +126,88 @@ assert.ok(pushed > 0);
 await db.query("update panglima.mail set pushed=null");
 await deliver(worker, async () => { throw { statusCode: 410 }; });
 assert.equal((await db.query("select * from panglima.push")).rows.length, 0);
-// The statements worker.mjs uses for email.
-const { rows: [claimed] } = await worker("update panglima.mail set due=now()+interval '10 minutes' where id=(select id from panglima.mail where sent is null and attempt<4 and due<=now() order by id limit 1 for update skip locked) returning *");
-assert.ok(claimed.recipient);
-await worker("update panglima.mail set attempt=attempt+1,due=now()+make_interval(mins=>$2) where id=$1", [claimed.id, 1]);
-await worker("update panglima.mail set sent=now() where id=$1", [claimed.id]);
-assert.ok((await db.query("select sent from panglima.mail where id=$1", [claimed.id])).rows[0].sent);
+const mailbox = [];
+const post = (send = async (m) => { mailbox.push(m); }) =>
+  sendEmails(worker, send, { from: "x@example.test", adminEmail: "admin@example.test", appUrl: "https://app.test" });
+assert.equal(await post(async () => { throw Error("test outage"); }), 0);
+assert.equal(await post(), 0, "failed emails wait before a retry");
+await db.query("update panglima.mail set due=now()");
+await post();
+assert.ok(mailbox.some((m) => m.to === "badrul@example.test" && /suspended/.test(m.subject)));
+assert.ok(mailbox.some((m) => m.to === "admin@example.test"));
+assert.equal(await post(), 0, "sent once");
+
+// Performance alerts, weekly report and the email setting
+const queued = async (id, event) =>
+  (await db.query("select * from panglima.mail where member=$1 and event=$2 order by id", [id, event])).rows;
+await call(boss, "decide", { id: b, status: "active" });
+const set = (options) => call(b, "profile", { options });
+const lose = (time, more = {}) => call(b, "save", trade({ day, time, capital: "1000", balance: "990", ...more }));
+await db.query("delete from panglima.entry where owner=$1", [b]);
+await lose("09:00");
+await lose("10:00");
+assert.equal((await queued(b, "streak")).length, 0, "two losses are not a streak");
+await lose("11:00");
+await lose("12:00");
+assert.equal((await queued(b, "streak")).length, 1, "one alert per streak");
+assert.equal((await queued(b, "dayloss")).length, 0, "4% is below the limit");
+await lose("13:00");
+await lose("14:00");
+const [loss, ...rest] = await queued(b, "dayloss");
+assert.equal(rest.length, 0);
+assert.deepEqual([loss.data.percent, loss.data.net, loss.email], [5, -50, true]);
+await lose("15:00", { balance: "1100" });
+for (const time of ["16:00", "17:00"]) await lose(time);
+assert.equal((await queued(b, "streak")).length, 1, "a win resets the streak");
+await set({ "Performance Alerts": false });
+await lose("18:00");
+assert.equal((await queued(b, "streak")).length, 1, "alerts switched off");
+await set({ "Performance Alerts": true, "Email Notifications": false });
+await lose("19:00");
+const second = (await queued(b, "streak"))[1];
+assert.equal(second.email, false, "app only when email is off");
+assert.ok((await call(b, "me")).events.some((e) => e.id === Number(second.id)));
+await db.query("delete from panglima.mail where event in('streak','dayloss')");
+await db.query("delete from panglima.entry where owner=$1", [b]);
+for (let i = 0; i < 4; i++) await lose("10:0" + i, { day: "2025-01-0" + (i + 1), balance: "500" });
+assert.equal((await queued(b, "streak")).length + (await queued(b, "dayloss")).length, 0, "old entries stay quiet");
+
+// 2025-01-06 is a Monday; the week before is 2024-12-30 to 2025-01-05.
+await db.query("delete from panglima.entry where owner=$1", [b]);
+await lose("10:00", { day: "2024-12-29" });
+await lose("10:00", { day: "2024-12-30", balance: "1100.50" });
+await lose("10:00", { day: "2025-01-05" });
+await lose("10:00", { day: "2025-01-06" });
+const weekly = (at) => db.query("select panglima.weekly($1::timestamp)", [at]);
+await weekly("2025-01-06 07:59");
+assert.equal((await queued(b, "weekly")).length, 0);
+await set({ "Weekly Report": false });
+await weekly("2025-01-06 08:00");
+assert.equal((await queued(b, "weekly")).length, 0, "report switched off");
+await set({ "Weekly Report": true, "Email Notifications": true });
+for (const at of ["2025-01-06 08:00", "2025-01-06 09:00", "2025-01-12 23:00"]) await weekly(at);
+const reports = await queued(b, "weekly");
+assert.equal(reports.length, 1, "one report per week");
+const { from, to, trades, wins, losses, net } = reports[0].data;
+assert.deepEqual([from, to, trades, wins, losses, net], ["2024-12-30", "2025-01-05", 2, 1, 1, 90.5]);
+mailbox.length = 0;
+await post();
+const report = mailbox.find((m) => /Weekly report/.test(m.subject));
+assert.equal(report.to, "badrul@example.test");
+assert.match(report.text, /Trades: 2[\s\S]*Win rate: 50%[\s\S]*Net P&L: \+90\.50 USD/);
+
+// Email off: reminders are not emailed, a suspension always is.
+await set({ "Email Notifications": false });
+await db.query("delete from panglima.entry where owner=$1", [b]);
+await db.query("delete from panglima.mail where member=$1", [b]);
+for (const age of [3, 5]) {
+  await db.query("update panglima.member set since_day=panglima.today()-$2::int where id=$1", [b, age]);
+  await worker("select panglima.run_checks()");
+}
+mailbox.length = 0;
+await post();
+assert.equal((await queued(b, "reminder")).length, 1);
+assert.deepEqual(mailbox.filter((m) => m.to === "badrul@example.test").map((m) => m.subject), ["Pang Lima | Account suspended"]);
 for (const sql of [
   "select * from panglima.entry", "select info from panglima.member", "update panglima.member set status='active'",
   "update panglima.mail set recipient='x'", "select panglima.check_days('2999-01-01')", "select * from auth.users",
@@ -144,5 +221,5 @@ assert.equal((await call(a, "me")).status, "active");
 await as("supabase_auth_admin", "delete from auth.users where id=$1", [a]);
 await assert.rejects(call(a, "me"), /Unauthorized/);
 assert.equal((await db.query("select * from panglima.entry where owner=$1", [a])).rows.length, 0);
-console.log("PASS: signup, verification, saved fields, isolation, profile, access, worker role, deletion");
+console.log("PASS: signup, verification, saved fields, isolation, profile, access, worker role, email settings, alerts, weekly report, deletion");
 await db.close();

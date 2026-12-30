@@ -36,19 +36,20 @@ import {
   Clock3,
   ArrowUpRight,
 } from "lucide-react";
+import Contest from "./Contest";
 const pages = [
   "Dashboard",
   "Analytics",
   "Reports",
   "Trade Journal",
-  "Settings",
+  "Settings","Contest",
 ];
 const icons = [
   ChartColumnIncreasing,
   ChartNoAxesCombined,
   FileChartColumn,
   BookOpen,
-  Settings,
+  Settings,Trophy,
 ];
 const monthNames = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const fmt = (v: number, d = 2) =>
@@ -58,6 +59,14 @@ const fmt = (v: number, d = 2) =>
   });
 const money = (v: number) => (v > 0 ? "+" : "") + fmt(v);
 const tone = (n: number) => (n < 0 ? "negative" : n > 0 ? "positive" : "");
+const lotFormat = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
+const totalLots = (trade: { side: string; lot: number; layers: number }) =>
+  trade.side === "Rest" || trade.lot == null || trade.layers == null
+    ? null
+    : Number(trade.lot) * Number(trade.layers);
 const dec = (v: number) => (v == null ? "—" : fmt(v, v < 10 ? 4 : 2));
 const pad = (n: number) => String(n).padStart(2, "0");
 const label = (d: string) =>
@@ -398,6 +407,7 @@ function reportPDF(title: string, lines: string[]) {
 export default function Terminal({
   user,
   cloud,
+  live,
   today,
   rows,
   demo,
@@ -427,7 +437,7 @@ export default function Terminal({
     [notice, tell] = S(""),
     [options, setOptions] = S<any>(() =>
       JSON.parse(
-        (cloud
+        (cloud || live
           ? JSON.stringify(user.info.options)
           : sessionStorage.getItem(pk)) ||
           '{"Email Notifications":true,"Performance Alerts":true,"Weekly Report":true,"Dark Mode":true}',
@@ -608,8 +618,14 @@ export default function Terminal({
         broker: f.broker || info.broker,
         options,
       });
-      if (!cloud) sessionStorage.setItem(pk, JSON.stringify(options));
-      tell(cloud ? "Saved to your demo workspace." : "Saved in this tab.");
+      if (!cloud && !live) sessionStorage.setItem(pk, JSON.stringify(options));
+      tell(
+        live
+          ? "Saved."
+          : cloud
+            ? "Saved to your demo workspace."
+            : "Saved in this tab.",
+      );
       reload();
     } catch {
       tell("Could not save your changes.");
@@ -700,7 +716,7 @@ export default function Terminal({
         .slice(0, 7)
         .map(([k, v, p]) => k + "     " + v + " trades    " + p),
       "",
-      "Demo data only",
+      live ? "" : "Demo data only",
     ]);
   const breakdown = (arr: any[]) =>
     arr.map(([key, v]) => (
@@ -767,7 +783,13 @@ export default function Terminal({
             <CircleUserRound />
             <div>
               {info.name}
-              <small>{cloud ? "● Database demo" : "● Local demo"}</small>
+              <small>
+                {live
+                  ? user.email
+                  : cloud
+                    ? "● Database demo"
+                    : "● Local demo"}
+              </small>
             </div>
           </button>
         </div>
@@ -784,7 +806,7 @@ export default function Terminal({
           <div className="pl-mobile">{logo}</div>
           <span className="pl-title">{cardTitle}</span>
           <div className="pl-topend">
-            {cloud && (
+            {(cloud || live) && (
               <button
                 aria-label="Refresh from database"
                 title="Refresh from database"
@@ -1190,6 +1212,8 @@ export default function Terminal({
                         "Type",
                         "Capital",
                         "Lot Size",
+                        "Layers",
+                        "Total Lot Size",
                         "Balance",
                         "P&L",
                         "Growth",
@@ -1220,10 +1244,11 @@ export default function Terminal({
                         <td>
                           {e.side === "Rest" || e.lot == null
                             ? "—"
-                            : Number(e.lot).toLocaleString("en-US", {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 4,
-                              })}
+                            : lotFormat.format(e.lot)}
+                        </td>
+                        <td>{e.side === "Rest" ? "—" : (e.layers ?? "—")}</td>
+                        <td>
+                          {totalLots(e) == null ? "—" : lotFormat.format(totalLots(e)!)}
                         </td>
                         <td title={"After trade (" + currency + ")"}>
                           {after(e) == null ? "—" : fmt(after(e))}
@@ -1264,7 +1289,9 @@ export default function Terminal({
               <div className="pl-pager">
                 <span>
                   {display.length} entries ·{" "}
-                  {fmt(trades.reduce((n, x) => n + x.lot * x.layers, 0))} lots
+                  {lotFormat.format(
+                    display.reduce((n, x) => n + (totalLots(x) ?? 0), 0),
+                  )} lots
                   this month
                 </span>
                 <button disabled={!at} onClick={() => paginate(at - 1)}>
@@ -1291,6 +1318,7 @@ export default function Terminal({
             </Panel>
           </>
         )}
+        {page===5 && <Contest api={api} demo={!!demo}/>}
         {page === 4 && (
           <>
             <div className="pl-tools line">
@@ -1369,6 +1397,14 @@ export default function Terminal({
                       "Performance Alerts",
                       "Weekly Report",
                     ])}
+                    {live && (
+                      <p className="push-note">
+                        Performance alerts: 3 losses in a row, or a daily loss
+                        of 5%. Weekly report: Mondays. With email off, notices
+                        still appear in the app; account decisions are always
+                        emailed.
+                      </p>
+                    )}
                     {!admin && <PushControl api={api} cloud={cloud} />}
                   </Panel>
                 )}
@@ -1385,7 +1421,10 @@ export default function Terminal({
               {!admin && (
                 <div className="pl-tools line">
                   <span role="status">
-                    {notice || "Demo preferences only. No emails are sent."}
+                    {notice ||
+                      (live
+                        ? ""
+                        : "Demo preferences only. No emails are sent.")}
                   </span>
                   <button className="cta">
                     <Check />

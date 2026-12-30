@@ -16,7 +16,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: node demo-test.mjs
-      - run: node --check worker.mjs
+      - run: node --check worker.mjs && node --check emails.mjs
       - run: node --check public/sw.js
       - run: npm run build
       - run: npm run build:preview

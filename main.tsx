@@ -4,7 +4,7 @@ import {
   LayoutDashboard,
   BookOpen,
   Users,
-  SlidersHorizontal,
+  Trophy, SlidersHorizontal,
   Mail,
   LogOut,
   Plus,
@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import "./style.css";
+import Contest from "./Contest";
 import "./trade-summary.css";
 import "./notices.css";
 import Terminal from "./Terminal";
@@ -144,6 +145,8 @@ function App() {
     [open, O] = S(false),
     [msg, G] = S(""),
     [noticeClosed, setNoticeClosed] = S(false);
+  // The user the auth events last reported, to tell a new login from a repeat.
+  const signedIn = React.useRef("");
   // Profile for the current user and reload counter; reused across tab changes.
   const meCache = React.useRef<{ key: string; m: any } | null>(null);
   const mentor = me?.mentor,
@@ -160,6 +163,7 @@ function App() {
     O(false);
   }
   function session(k: string) {
+    signedIn.current = k;
     sessionStorage.plid = k;
     M(null);
     I(k);
@@ -175,7 +179,7 @@ function App() {
       await fn();
     } catch (e: any) {
       A(
-        /unique|already|duplicate/i.test(e.message)
+        /unique|already|duplicate|saving new user/i.test(e.message)
           ? "Check your username or try signing in."
           : e.message?.includes("No Trade")
             ? "A conflicting entry exists for this date."
@@ -216,12 +220,15 @@ function App() {
     if (db) {
       const sub = db.auth.onAuthStateChange((ev, s) => {
         if (ev === "PASSWORD_RECOVERY") {
+          signedIn.current = s?.user.id || "";
           I("");
           T("reset");
           return;
         }
-        if (ev !== "TOKEN_REFRESHED" && ev !== "USER_UPDATED")
-          session(s?.user.id || "");
+        // Supabase repeats SIGNED_IN whenever the tab regains focus. Resetting
+        // then would discard a half-typed trade.
+        const next = s?.user.id || "";
+        if (next !== signedIn.current) session(next);
       });
       return () => sub.data.subscription.unsubscribe();
     }
@@ -251,6 +258,7 @@ function App() {
         });
         if (live) D(feed);
       } else {
+        if(tab==="contest")return;
         const res = await api(tab, { ...filter, page });
         if (live) D(res);
       }
@@ -265,7 +273,7 @@ function App() {
     };
   }, [id, tab, page, rev, filter, range, chosen]);
   E(() => {
-    if (!cloud || !id) return;
+    if ((!cloud && !db) || !id) return;
     const update = () => {
       if (!document.hidden) V((v) => v + 1);
     };
@@ -450,7 +458,12 @@ function App() {
           {alert}
           <footer>
             <button
-              onClick={() => go(signup || tab !== "home" ? "home" : "signup")}
+              onClick={() =>
+                // Leaving a password reset also ends its temporary login.
+                tab === "reset"
+                  ? logout()
+                  : go(signup || tab !== "home" ? "home" : "signup")
+              }
             >
               {tab === "home" ? "Register" : "Back"}
             </button>
@@ -530,6 +543,7 @@ function App() {
   const nav: any[] = mentor
     ? [
         ["members", Users, "Students"],
+        ["contest", Trophy, "Contest"],
         ["rules", SlidersHorizontal, "Rules"],
         ...(demo ? [["inbox", Mail, "Simulated mail"]] : []),
       ]
@@ -615,6 +629,7 @@ function App() {
         <Terminal
           key={who.id}
           cloud={cloud}
+          live={!!db}
           user={who}
           today={me.today}
           rows={data?.rows || []}
@@ -668,6 +683,7 @@ function App() {
               </div>
             </header>
             {alert}
+            {tab==="contest" && <Contest api={api} manager demo={demo}/>}
             {members && (
               <>
                 <div className="row">
