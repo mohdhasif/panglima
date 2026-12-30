@@ -38,7 +38,8 @@ function Countdown({ end }: { end: string }) {
     </b>
   );
 }
-async function thumbnail(file: File) {
+const place = (n: number) => String(n) + (["", "st", "nd", "rd"][n] ?? "th");
+async function posterFile(file: File) {
   if (
     !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
     file.size > 5000000
@@ -46,36 +47,63 @@ async function thumbnail(file: File) {
     throw Error();
   const img = await createImageBitmap(file);
   try {
-    for (const size of [220, 160, 110, 76]) {
+    for (const size of [1500, 1200, 960, 768, 600, 480]) {
       const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d")!,
-        s = size / Math.max(img.width, img.height);
+      const s = Math.min(1, size / Math.max(img.width, img.height));
+      canvas.width = Math.max(1, Math.round(img.width * s));
+      canvas.height = Math.max(1, Math.round(img.height * s));
+      const ctx = canvas.getContext("2d")!;
       ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, size, size);
-      ctx.drawImage(
-        img,
-        (size - img.width * s) / 2,
-        (size - img.height * s) / 2,
-        img.width * s,
-        img.height * s,
-      );
-      const src = canvas.toDataURL("image/jpeg", 0.73);
-      if (src.length <= 6000) return src;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const src = canvas.toDataURL("image/jpeg", size >= 960 ? 0.84 : 0.72);
+      if (src.length <= 128000) return src;
     }
     throw Error();
   } finally {
     img.close();
   }
 }
+function Poster({ src }: { src: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <div className="a-poster">
+      <button
+        type="button"
+        aria-label="Open full contest poster"
+        onClick={() => dialog.current?.showModal()}
+      >
+        <img src={src} alt="Contest poster" />
+        <span>View full poster ↗</span>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Full contest poster"
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current?.close();
+        }}
+      >
+        <button
+          type="button"
+          aria-label="Close poster"
+          onClick={() => dialog.current?.close()}
+        >
+          Close ×
+        </button>
+        <img alt="Full contest poster" src={src} />
+      </dialog>
+    </div>
+  );
+}
 export default function Contest({
   api,
   manager = false,
+  username,
   demo = false,
 }: {
   api: any;
   manager?: boolean;
+  username?: string;
   demo?: boolean;
 }) {
   const [data, set] = useState<any>(),
@@ -86,12 +114,31 @@ export default function Contest({
     [form, edit] = useState<any>(),
     [pic, image] = useState(""),
     [loading, load] = useState(false);
+  const [prizes, changePrizes] = useState([""]);
+  const [loadedPoster, setPoster] = useState({ key: "", src: "" });
+  const [progress, report] = useState("");
   const lock = useRef(false);
   async function request(p: any = {}, silent = false) {
     if (lock.current) return;
     lock.current = true;
     if (!silent) wait(true);
     try {
+      if (p.picture) {
+        const token = crypto.randomUUID();
+        const bytes = p.picture.length;
+        for (let offset = 0; offset < bytes; offset += 8000) {
+          report("Uploading " + Math.floor((offset * 100) / bytes) + "%");
+          const ack = await api("contest", {
+            action: "upload",
+            offset,
+            token,
+            chunk: p.picture.slice(offset, offset + 8000),
+          });
+          if (!ack?.uploaded) throw Error();
+        }
+        report("Saving…");
+        p = { ...p, picture: undefined, upload: token, bytes };
+      }
       const result = await api("contest", p);
       if (!result?.items) throw Error();
       set(result);
@@ -106,6 +153,7 @@ export default function Contest({
         "Could not update contests. Check your connection and refresh. Up to 10 unpublished contests are allowed.",
       );
     } finally {
+      report("");
       lock.current = false;
       wait(false);
     }
@@ -123,7 +171,32 @@ export default function Contest({
   const today = data?.today;
   const past = tab === "Past Winners";
   const items = data?.items.filter((x: any) => !!x.winner === past) ?? [];
-  const c = items.find((x: any) => x.id === selected) ?? items[0];
+  const c =
+    items.find((x: any) => x.id === selected) ??
+    items.find((x: any) => !past && x.starts <= today && x.ends >= today) ??
+    items[0];
+  const key = c?.posterKey;
+  const poster =
+    c?.picture || (key && loadedPoster.key === key ? loadedPoster.src : "");
+  useEffect(() => {
+    if (!key || key === loadedPoster.key) return;
+    let active = true;
+    api("contest", { action: "poster", id: c.id })
+      .then((r: any) => {
+        if (active) setPoster({ key, src: r.picture });
+      })
+      .catch(() => {
+        if (active)
+          fail("Poster could not be loaded. Reload the page to retry.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [key, c?.id, loadedPoster.key]);
+  const awards: string[] = c?.prizes ?? [c?.prize];
+  const winners: any[] = c?.winners ?? (c?.winner ? [c.winner] : []);
+  const myIndex = c?.board.findIndex((r: any) => r.handle === username) ?? -1;
+  const myWin = winners.findIndex((r) => r.handle === username);
   const upcoming = c?.starts > today,
     ended = c?.ends < today,
     lucky = c?.category === "Lucky draw";
@@ -136,12 +209,17 @@ export default function Contest({
     },
   ) => {
     edit(x);
-    image(x.picture || "");
+    changePrizes(x.prizes ?? [x.prize ?? ""]);
+    image(x.id ? poster : "");
     fail("");
   };
   const save = (e: any) => {
     e.preventDefault();
     const p: any = Object.fromEntries(new FormData(e.currentTarget));
+    p.prizes = prizes.map((v) => v.trim());
+    p.prize = p.prizes[0];
+    if (p.prizes.some((v: string) => !v))
+      return fail("Enter a prize for each place.");
     if (!p.title.trim() || p.title.trim().length < 2 || !p.prize.trim())
       return fail("Enter a contest name and prize.");
     if (p.starts > p.ends || p.ends > shift(p.starts, 366))
@@ -152,7 +230,8 @@ export default function Contest({
       ...p,
       action: form.id ? "edit" : "create",
       id: form.id,
-      picture: pic,
+      picture: form.id && pic === poster ? undefined : pic,
+      keepPoster: !!form.id && !!poster && pic === poster,
     });
   };
   const score = (r: any) =>
@@ -199,123 +278,162 @@ export default function Contest({
       {form ? (
         <form className="a-panel" onSubmit={save}>
           <h2>{form.id ? "Edit contest" : "Create contest"}</h2>
-          <div className="fields">
+          <fieldset disabled={busy} className="a-inputs">
+            <div className="fields">
+              <label>
+                Contest name
+                <input
+                  required
+                  name="title"
+                  minLength={2}
+                  maxLength={65}
+                  defaultValue={form.title}
+                />
+              </label>
+              <label>
+                Category
+                <select name="category" defaultValue={form.category}>
+                  {Object.keys(metrics).map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Start date
+                <input
+                  required
+                  name="starts"
+                  type="date"
+                  defaultValue={form.starts}
+                />
+              </label>
+              <label>
+                End date
+                <input
+                  required
+                  name="ends"
+                  type="date"
+                  defaultValue={form.ends}
+                />
+              </label>
+              <label>
+                Minimum trades
+                <input
+                  name="minimum"
+                  required
+                  type="number"
+                  min={1}
+                  max={10000}
+                  defaultValue={form.minimum}
+                />
+              </label>
+            </div>
+            <div className="a-awards">
+              <h3>
+                <Gift size={18} />
+                Prize pool · {prizes.length}{" "}
+                {prizes.length === 1 ? "place" : "places"}
+              </h3>
+              {prizes.map((v, i) => (
+                <div key={i} className="a-award">
+                  <label htmlFor={"award" + i}>{place(i + 1)} place</label>
+                  <input
+                    id={"award" + i}
+                    name={i === 0 ? "prize" : "prize" + (i + 1)}
+                    maxLength={90}
+                    placeholder="Enter prize"
+                    required
+                    value={v}
+                    onChange={(e) =>
+                      changePrizes(
+                        prizes.map((x, j) => (j === i ? e.target.value : x)),
+                      )
+                    }
+                  />
+                  {prizes.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={"Remove prize " + (i + 1)}
+                      onClick={() =>
+                        changePrizes(prizes.filter((_, j) => j !== i))
+                      }
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div className="a-tools">
+                <button
+                  type="button"
+                  disabled={prizes.length >= 20}
+                  onClick={() => changePrizes([...prizes, ""])}
+                >
+                  <Plus size={15} /> Add prize
+                </button>
+              </div>
+            </div>
             <label>
-              Contest name
-              <input
-                required
-                name="title"
-                minLength={2}
-                maxLength={65}
-                defaultValue={form.title}
+              Rules and prize details
+              <textarea
+                name="rules"
+                maxLength={600}
+                defaultValue={form.rules}
+                rows={3}
               />
             </label>
             <label>
-              Category
-              <select name="category" defaultValue={form.category}>
-                {Object.keys(metrics).map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Start date
+              Contest poster (optional, up to 5 MB)
               <input
-                required
-                name="starts"
-                type="date"
-                defaultValue={form.starts}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={loading}
+                onChange={async (e) => {
+                  const file = e.currentTarget.files?.[0];
+                  if (!file) return;
+                  e.currentTarget.value = "";
+                  load(true);
+                  fail("");
+                  try {
+                    image(await posterFile(file));
+                  } catch {
+                    fail("Choose a JPG, PNG or WebP under 5 MB.");
+                  } finally {
+                    load(false);
+                  }
+                }}
               />
             </label>
-            <label>
-              End date
-              <input
-                required
-                name="ends"
-                type="date"
-                defaultValue={form.ends}
-              />
-            </label>
-            <label>
-              Minimum trades
-              <input
-                name="minimum"
-                required
-                type="number"
-                min={1}
-                max={10000}
-                defaultValue={form.minimum}
-              />
-            </label>
-            <label>
-              Prize
-              <input
-                required
-                name="prize"
-                maxLength={90}
-                defaultValue={form.prize}
-              />
-            </label>
-          </div>
-          <label>
-            Rules and prize details
-            <textarea
-              name="rules"
-              maxLength={600}
-              defaultValue={form.rules}
-              rows={3}
-            />
-          </label>
-          <label>
-            Prize image (optional, up to 5 MB)
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={loading}
-              onChange={async (e) => {
-                const file = e.currentTarget.files?.[0];
-                if (!file) return;
-                load(true);
-                fail("");
-                try {
-                  image(await thumbnail(file));
-                } catch {
-                  fail("Choose a JPG, PNG or WebP under 5 MB.");
-                } finally {
-                  load(false);
-                }
-              }}
-            />
-          </label>
-          {pic && (
+            {pic && (
+              <div className="a-tools">
+                <Poster src={pic} />
+                <button type="button" onClick={() => image("")}>
+                  Remove poster
+                </button>
+              </div>
+            )}
+            <p>
+              Dates include the full day in Malaysia.{" "}
+              {demo
+                ? "Email notifications are simulated."
+                : "Creating a contest queues a student announcement."}
+            </p>
             <div className="a-tools">
-              <img src={pic} alt="Prize" />
-              <button type="button" onClick={() => image("")}>
-                Remove image
+              <button
+                type="button"
+                disabled={busy || loading}
+                onClick={() => {
+                  edit(null);
+                  fail("");
+                }}
+              >
+                Cancel
+              </button>
+              <button className="a-main" disabled={busy || loading}>
+                {progress || "Save contest"}
               </button>
             </div>
-          )}
-          <p>
-            Dates include the full day in Malaysia.{" "}
-            {demo
-              ? "Email notifications are simulated."
-              : "Creating a contest queues a student announcement."}
-          </p>
-          <div className="a-tools">
-            <button
-              type="button"
-              disabled={busy || loading}
-              onClick={() => {
-                edit(null);
-                fail("");
-              }}
-            >
-              Cancel
-            </button>
-            <button className="a-main" disabled={busy || loading}>
-              Save contest
-            </button>
-          </div>
+          </fieldset>
         </form>
       ) : !data ? (
         <p>{busy ? "Loading contests…" : ""}</p>
@@ -369,22 +487,123 @@ export default function Contest({
               </div>
             )}
           </div>
+          <div className="a-panel a-standing">
+            <div className="a-overview">
+              <div>
+                <h3>
+                  <Medal size={20} />
+                  {lucky
+                    ? "Eligible students"
+                    : past
+                      ? "Final ranking"
+                      : ended
+                        ? "Ranking"
+                        : "Live ranking"}
+                </h3>
+                <span>
+                  {c.board.length}{" "}
+                  {c.board.length === 1 ? "participant" : "participants"} ·{" "}
+                  {awards.length} {awards.length === 1 ? "prize" : "prizes"}
+                </span>
+              </div>
+              {!manager && username && (
+                <div className="a-mine">
+                  <span>{lucky ? "My entry" : "My ranking"}</span>
+                  <b>
+                    {myIndex === -1
+                      ? "Not qualified"
+                      : lucky
+                        ? past
+                          ? myWin >= 0
+                            ? place(myWin + 1) + " prize"
+                            : "Not drawn"
+                          : "Eligible"
+                        : "#" + (myIndex + 1)}
+                  </b>
+                </div>
+              )}
+            </div>
+            {!c.board.length ? (
+              <p>
+                {upcoming
+                  ? "Results appear when the contest starts."
+                  : "No eligible trades yet."}
+              </p>
+            ) : (
+              <div className="scroll">
+                <table aria-label="Contest standings">
+                  <thead>
+                    <tr>
+                      {!lucky && <th>Rank</th>}
+                      <th>Student</th>
+                      <th>Trades</th>
+                      <th>{lucky ? "Status" : c.category}</th>
+                      {(!lucky || past) && <th>Prize</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {c.board.map((r: any, i: number) => {
+                      const index = past
+                        ? winners.findIndex((x) => x.handle === r.handle)
+                        : i;
+                      const mine = !manager && r.handle === username;
+                      return (
+                        <tr key={r.handle} className={mine ? "a-self" : ""}>
+                          {!lucky && (
+                            <td>
+                              <b className={"a-rank a-rank" + (i + 1)}>
+                                {i + 1}
+                              </b>
+                            </td>
+                          )}
+                          <td>
+                            {r.handle}
+                            {mine && <small> You</small>}
+                          </td>
+                          <td>{r.trades}</td>
+                          <td>
+                            {lucky && past
+                              ? index < 0
+                                ? "Not drawn"
+                                : place(index + 1) + " prize"
+                              : score(r)}
+                          </td>
+                          {(!lucky || past) && <td>{awards[index] ?? "—"}</td>}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p>
+              {past
+                ? "Final results · Locked"
+                : ended
+                  ? "Awaiting mentor review."
+                  : lucky
+                    ? "Each eligible student has one chance. The order shown is not a ranking."
+                    : "Provisional results · Refreshes every 30 seconds"}
+            </p>
+          </div>
+          {poster && <Poster src={poster} />}
           <div className="a-cards">
             <div className="a-panel">
               <h3>
                 <Gift size={18} />
-                Prize pool
+                {past ? "Past winners" : "Prize pool"}
               </h3>
-              <div className="a-prize">
-                {c.picture && <img src={c.picture} alt="Prize" />}
-                {c.prize}
-              </div>
-              {past && (
-                <div className="a-prize">
-                  <Medal />
-                  Winner · {c.winner.handle}
+              {awards.map((v, i) => (
+                <div className="a-tier" key={i}>
+                  <b className={"a-rank a-rank" + (i + 1)}>{place(i + 1)}</b>
+                  <div>
+                    {past && (
+                      <strong>{winners[i]?.handle ?? "Unawarded"}</strong>
+                    )}
+                    <span>{v}</span>
+                  </div>
                 </div>
-              )}
+              ))}
             </div>
             <div className="a-panel">
               <h3>Contest rules</h3>
@@ -398,51 +617,12 @@ export default function Contest({
               {c.rules && <p style={{ whiteSpace: "pre-wrap" }}>{c.rules}</p>}
             </div>
           </div>
-          <div className="a-panel">
-            <h3>
-              {lucky ? "Eligible students" : "Leaderboard"} · {c.board.length}
-            </h3>
-            {!c.board.length ? (
-              <p>
-                {upcoming
-                  ? "Results appear when the contest starts."
-                  : "No eligible trades yet."}
-              </p>
-            ) : (
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{lucky ? "#" : "Rank"}</th>
-                      <th>Student</th>
-                      <th>Trades</th>
-                      <th>{lucky ? "Status" : c.category}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {c.board.map((r: any, i: number) => (
-                      <tr key={r.handle}>
-                        <td>{i + 1}</td>
-                        <td>{r.handle}</td>
-                        <td>{r.trades}</td>
-                        <td>{score(r)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <p>
-              {past
-                ? "Final results · Locked"
-                : ended
-                  ? "Awaiting mentor review."
-                  : "Based on submitted journals · Refreshes every 30 seconds"}
-            </p>
-          </div>
           {manager && !past && (
             <div className="a-tools">
-              <button disabled={busy} onClick={() => start(c)}>
+              <button
+                disabled={busy || (!!key && !poster)}
+                onClick={() => start(c)}
+              >
                 Edit contest
               </button>
               <button
@@ -460,11 +640,18 @@ export default function Contest({
                   disabled={busy}
                   onClick={() =>
                     confirm(
-                      "Publish the winner and lock these results? This cannot be undone.",
+                      "Publish " +
+                        Math.min(c.board.length, awards.length) +
+                        " winner(s) and lock the results? " +
+                        (awards.length > c.board.length
+                          ? "Remaining prizes will be unawarded. "
+                          : "") +
+                        "This cannot be undone.",
                     ) && request({ action: "finish", id: c.id })
                   }
                 >
-                  {lucky ? "Draw winner" : "Publish winner"}
+                  {(lucky ? "Draw winner" : "Publish winner") +
+                    (awards.length > 1 ? "s" : "")}
                 </button>
               )}
             </div>
