@@ -1,0 +1,72 @@
+import { PGlite } from "@electric-sql/pglite";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const d = new PGlite();
+try {
+  await d.exec(
+    "create role anon;create role authenticated;create role service_role;",
+  );
+  await d.exec(fs.readFileSync("schema.sql", "utf8"));
+  await d.exec(fs.readFileSync("demo-db.sql", "utf8"));
+  const a = "a".repeat(64),
+    b = "b".repeat(64),
+    user = "11111111-1111-4111-8111-111111111111",
+    admin = "22222222-2222-4222-8222-222222222222";
+  const call = async (op, p = {}, actor = user, sid = a) =>
+    (
+      await d.query("select panglima.demo_request($1,$2,$3,$4) payload", [
+        sid,
+        op,
+        actor,
+        p,
+      ])
+    ).rows[0].payload;
+  for (const sid of [a, b]) await call("me", {}, user, sid);
+  assert.equal((await call("journal")).rows.length, 96);
+  const first = (await call("journal")).rows[0];
+  await call("save", { ...first, key: first.id, pnl: 70 });
+  assert.equal((await call("journal")).rows[0].pnl, 70);
+  assert.equal((await call("journal", {}, user, b)).rows[0].pnl, 5.7);
+  await call("remove", { key: first.id });
+  assert.equal((await call("journal")).rows.length, 95);
+  await call("save", {
+    day: "2026-07-31",
+    key: "new",
+    symbol: "XAUUSD",
+    pnl: 42,
+    lot: 1,
+    layers: 2,
+    side: "Buy",
+    time: "12:00",
+    entry: 1,
+    exit: 2,
+    rr: 3,
+    note: "test",
+  });
+  assert.equal((await call("journal")).rows[0].rr, 3);
+  const id = await call("signup", {
+    email: "user@example.test",
+    info: { name: "Student", username: "student" },
+  });
+  await call("verify", {}, id);
+  await assert.rejects(call("journal", {}, id));
+  await call("decide", { id, status: "active" }, admin);
+  await call(
+    "profile",
+    { name: "Student Two", options: { theme: "dark" } },
+    id,
+  );
+  assert.equal((await call("me", {}, id)).info.name, "Student Two");
+  assert.equal((await call("members", {}, admin)).length, 3);
+  assert.equal((await call("journal", { id: user }, id)).rows.length, 0);
+  assert.equal((await call("inbox", {}, admin)).length, 2);
+  await assert.rejects(call("members", {}, user));
+  console.log(
+    "PASS: demo data, edits, deletion, workspace isolation, settings, members and events",
+  );
+} catch (e) {
+  console.error(e.message, e.where, e.position);
+  process.exitCode = 1;
+} finally {
+  await d.close();
+}
