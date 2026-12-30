@@ -14,7 +14,7 @@ const rec = {
   day: today,
   lot: 0.11,
   layers: 30,
-  pnl: 100,
+  capital: 50, balance: 150, pnl: 999,
   side: "Buy",
   symbol: "XAUUSD",
   note: "",
@@ -22,6 +22,7 @@ const rec = {
 await call(a, "save", rec);
 await call(a, "save", rec);
 const j = await call(a, "journal");
+assert.equal(j.net, 100);
 assert.equal(j.total, 1);
 assert.equal(j.volume, 3.3);
 await assert.rejects(

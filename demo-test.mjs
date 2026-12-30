@@ -8,6 +8,7 @@ try {
   );
   await d.exec(fs.readFileSync("schema.sql", "utf8"));
   await d.exec(fs.readFileSync("demo-db.sql", "utf8"));await d.exec(fs.readFileSync("demo-cohort.sql","utf8"));
+  await d.exec(fs.readFileSync("demo-capital.sql","utf8"));
   const a = "a".repeat(64),
     b = "b".repeat(64),
     user = "11111111-1111-4111-8111-111111111111",
@@ -24,7 +25,13 @@ try {
   for (const sid of [a, b]) await call("me", {}, user, sid);
   assert.equal((await call("journal")).rows.length, 96);
   const first = (await call("journal")).rows[0];
-  await call("save", { ...first, key: first.id, pnl: 70 });
+  for (const [capital,balance] of [[0,1],[50,-1],[null,30],[20,1.234]]) {
+    await assert.rejects(call("save",{...first,key:first.id,capital,balance}));
+  }
+  await call("save", { ...first, key: first.id, capital:50, balance:120, pnl:999 });
+  const edited=(await call("journal",{id:user},admin)).rows[0];
+  assert.equal(edited.capital,50);
+  assert.equal(edited.balance,120);
   assert.equal((await call("journal")).rows[0].pnl, 70);
   assert.equal((await call("journal", {}, user, b)).rows[0].pnl, 5.7);
   await call("remove", { key: first.id });
@@ -33,7 +40,7 @@ try {
     day: "2026-07-31",
     key: "new",
     symbol: "XAUUSD",
-    pnl: 42,
+    capital: 42, balance: 0,
     lot: 1,
     layers: 2,
     side: "Buy",
@@ -44,6 +51,7 @@ try {
     note: "test",
   });
   assert.equal((await call("journal")).rows[0].rr, 3);
+  assert.equal((await call("journal")).rows[0].pnl,-42);
   const id = await call("signup", {
     email: "user@example.test",
     info: { name: "Student", username: "student" },

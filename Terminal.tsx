@@ -484,22 +484,28 @@ export default function Terminal({
     (a, b) =>
       b.day.localeCompare(a.day) || (b.time || "").localeCompare(a.time || ""),
   );
-  // Compute in cents over the full history before filtering or paging.
+  // Only legacy records rely on the old account starting balance.
+  let legacy =
+    info.capital == null ? null : Math.round(Number(info.capital) * 100);
   const ledger = new Map<string, number>();
-  if (
-    page === 3 &&
-    info.capital != null &&
-    info.capital !== "" &&
-    Number.isFinite(Number(info.capital))
-  ) {
-    let cents = Math.round(Number(info.capital) * 100);
-    for (let index = sorted.length - 1; index >= 0; index--) {
-      const row = sorted[index];
-      if (row.side === "Rest") continue;
-      ledger.set(row.id, cents);
-      cents += Math.round(Number(row.pnl ?? 0) * 100);
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const row = sorted[i];
+    if (row.side === "Rest") continue;
+    if (row.capital != null) ledger.set(row.id, Math.round(row.capital * 100));
+    else if (legacy != null) {
+      ledger.set(row.id, legacy);
+      legacy += Math.round(row.pnl * 100);
     }
   }
+  const before = (r: any) =>
+    ledger.has(r.id) ? ledger.get(r.id)! / 100 : null;
+  const after = (r: any) =>
+    r.balance ??
+    (ledger.has(r.id) && r.pnl != null
+      ? (ledger.get(r.id)! + Math.round(r.pnl * 100)) / 100
+      : null);
+  const editTrade = (r: any) =>
+    edit({ ...r, capital: before(r), balance: after(r) });
   const all = sorted.filter((r) => r.side !== "Rest");
   const entries = sorted.filter((r) => r.day >= start && r.day <= end);
   const trades = entries.filter((r) => r.side !== "Rest"),
@@ -956,12 +962,12 @@ export default function Terminal({
                   <button
                     className="pl-last"
                     key={r.id}
-                    onClick={() => (admin ? jump(3) : edit(r))}
+                    onClick={() => (admin ? jump(3) : editTrade(r))}
                   >
                     <i />
                     {r.symbol}
                     <span>{r.side}</span>
-                    <span>{dec(r.entry)}</span>
+                    <span>{before(r) == null ? "—" : fmt(before(r)!)}</span>
                     <b className={tone(r.pnl)}>{money(r.pnl)}</b>
                   </button>
                 ))}
@@ -1183,6 +1189,7 @@ export default function Terminal({
                         "Lot Size",
                         "Balance",
                         "P&L",
+                        "Growth",
                         "Result",
                         "Notes",
                         "",
@@ -1216,15 +1223,15 @@ export default function Terminal({
                               })}
                         </td>
                         <td title={"After trade (" + currency + ")"}>
-                          {ledger.has(e.id) && e.pnl != null
-                            ? fmt(
-                                (ledger.get(e.id)! + Math.round(e.pnl * 100)) /
-                                  100,
-                              )
-                            : "—"}
+                          {after(e) == null ? "—" : fmt(after(e))}
                         </td>
                         <td className={tone(e.pnl)}>
                           {e.pnl == null ? "—" : money(e.pnl)}
+                        </td>
+                        <td>
+                          {before(e)! > 0 && e.pnl != null
+                            ? money((100 * e.pnl) / before(e)!) + "%"
+                            : "—"}
                         </td>
                         <td>
                           <em className={tone(e.pnl)}>
@@ -1240,7 +1247,7 @@ export default function Terminal({
                         <td className="note">{e.note || "—"}</td>
                         <td>
                           {!admin && (
-                            <button onClick={() => edit(e)}>Edit</button>
+                            <button onClick={() => editTrade(e)}>Edit</button>
                           )}
                         </td>
                       </tr>

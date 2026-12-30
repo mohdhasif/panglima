@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import "./style.css";
+import "./trade-summary.css";
 import Terminal from "./Terminal";
 import "./terminal.css";
 import { previewApi } from "./preview";
@@ -73,7 +74,55 @@ function Brand() {
     </div>
   );
 }
+function TradeSummary({ values, currency }: any) {
+  const { capital, balance, lot, layers } = values;
+  const ready =
+    Number(capital) > 0 &&
+    balance != null &&
+    balance !== "" &&
+    Number(balance) >= 0;
+  const start = Math.round(Number(capital) * 100);
+  const diff = Math.round(Number(balance) * 100) - start;
+  const signed = (n: number) => (n > 0 ? "+" : "") + n.toFixed(2);
+  const total =
+    Number(lot) > 0 && Number.isInteger(+layers) && +layers > 0
+      ? (+lot * +layers).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 4,
+        })
+      : "—";
+  return (
+    <div className="trade-summary" aria-live="polite">
+      <span>
+        Total Lot<strong>{total}</strong>
+      </span>
+      <span>
+        Net P&L ({currency})<strong>{ready ? signed(diff / 100) : "—"}</strong>
+      </span>
+      <span>
+        Growth
+        <strong>{ready ? signed((diff * 100) / start) + "%" : "—"}</strong>
+      </span>
+      <span>
+        Result
+        <strong
+          style={{
+            color:
+              ready && diff ? (diff > 0 ? "#21dda3" : "#ff6b77") : undefined,
+          }}
+        >
+          {ready ? (diff > 0 ? "Win" : diff < 0 ? "Loss" : "Breakeven") : "—"}
+        </strong>
+      </span>
+    </div>
+  );
+}
 function App() {
+  const [tradeInput, setTradeInput] = S<any>(null);
+  const openModal = (record: any) => {
+    setTradeInput(null);
+    H(record);
+  };
   const [id, I] = S(demo ? (sessionStorage.plid ?? student) : ""),
     [me, M] = S<any>(),
     [tab, T] = S("home"),
@@ -347,10 +396,6 @@ function App() {
                     )}
                     {field("broker", "Broker")}
                     {pick("kind", "Account type", ["Demo", "Real"])}
-                    {field("capital", "Initial capital", "number", "", {
-                      min: 0.01,
-                      step: 0.01,
-                    })}
                     {pick("currency", "Currency", ["USD", "MYR", "EUR", "GBP"])}
                     {pick("source", "Source", [
                       "TikTok",
@@ -487,7 +532,11 @@ function App() {
     </footer>
   );
   const add = (rest = false) =>
-    H({ side: rest ? "Rest" : "Buy", key: crypto.randomUUID(), day: me.today });
+    openModal({
+      side: rest ? "Rest" : "Buy",
+      key: crypto.randomUUID(),
+      day: me.today,
+    });
   const rest = modal?.side === "Rest";
   function save(e: any) {
     e.preventDefault();
@@ -500,6 +549,7 @@ function App() {
         await api("save", {
           symbol: "",
           ...x,
+          ...(modal.id ? { entry: modal.entry, exit: modal.exit } : {}),
           key: modal.id || modal.key,
           side: rest ? "Rest" : x.side,
         });
@@ -519,7 +569,7 @@ function App() {
           demo={demos}
           admin={mentor}
           back={() => go("members")}
-          edit={H}
+          edit={openModal}
           add={add}
           logout={logout}
           error={alert}
@@ -740,7 +790,13 @@ function App() {
                 <X />
               </button>
             </div>
-            <form onSubmit={save}>
+            <form
+              onSubmit={save}
+              onInput={(e) => {
+                if (!rest && !modal.action && !modal.remove)
+                  setTradeInput(form(e));
+              }}
+            >
               {rest && !me.restActive && (
                 <p>{"This note does not count as trading activity."}</p>
               )}
@@ -768,30 +824,32 @@ function App() {
                           {pick("side", "Type", ["Buy", "Sell"], modal.side)}
                           {field("time", "Time", "time", modal.time || "12:00")}
                           {field(
-                            "entry",
-                            "Entry price",
+                            "capital",
+                            "Capital (" + me.info.currency + ")",
                             "number",
-                            modal.entry,
-                            { min: 0, step: "any", required: false },
+                            modal.capital,
+                            { min: 0.01, max: 999999999999.99, step: 0.01 },
                           )}
-                          {field("exit", "Exit price", "number", modal.exit, {
-                            min: 0,
-                            step: "any",
-                            required: false,
-                          })}
+                          {field(
+                            "balance",
+                            "Balance (" + me.info.currency + ")",
+                            "number",
+                            modal.balance,
+                            { min: 0, max: 999999999999.99, step: 0.01 },
+                          )}
                           {field(
                             "rr",
-                            "Risk/reward ratio",
+                            "Risk/reward ratio (optional)",
                             "number",
                             modal.rr,
                             { min: 0, step: "any", required: false },
                           )}
                           {field(
                             "lot",
-                            "Lot per layer",
+                            "Lot Size (per layer)",
                             "number",
                             modal.lot || 0.01,
-                            { min: 0.0001, step: 0.0001 },
+                            { min: 0.0001, max: 99999999.9999, step: 0.0001 },
                           )}
                           {field(
                             "layers",
@@ -800,16 +858,17 @@ function App() {
                             modal.layers || 1,
                             { min: 1, max: 10000 },
                           )}
-                          {field(
-                            "pnl",
-                            "Net P&L (" + me.info.currency + ")",
-                            "number",
-                            modal.pnl,
-                            { step: 0.01 },
-                          )}
                         </>
                       )}
                     </div>
+                    {!rest && (
+                      <TradeSummary
+                        values={
+                          tradeInput ?? { lot: 0.01, layers: 1, ...modal }
+                        }
+                        currency={me.info.currency}
+                      />
+                    )}
                     {field(
                       "note",
                       rest ? "Reason" : "Notes",

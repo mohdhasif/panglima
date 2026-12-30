@@ -7,13 +7,13 @@ create table panglima.member(
  info jsonb not null, status text not null default 'verify' check(status in ('verify','pending','active','suspended','rejected')),
  mentor boolean not null default false, since_day date default panglima.today(), reason text default '',
  created timestamptz default now(), version int default 0,
- check(length(trim(info->>'name')) between 2 and 80 and info ?& array['name','username','phone','state','broker','capital','currency','source','kind']),
- check(info->>'username' ~ '^[a-zA-Z0-9_]{3,30}$' and info->>'phone' ~ '^\+?[0-9]{8,15}$' and (info->>'capital')::numeric>0));
+ check(length(trim(info->>'name')) between 2 and 80 and info ?& array['name','username','phone','state','broker','currency','source','kind']),
+ check(info->>'username' ~ '^[a-zA-Z0-9_]{3,30}$' and info->>'phone' ~ '^\+?[0-9]{8,15}$'));
 create unique index member_email on panglima.member(lower(email));
 create unique index userhandle on panglima.member(lower(info->>'username'));
 create table panglima.entry(id uuid primary key, owner uuid references panglima.member on delete cascade not null,
  day date not null, symbol text not null, side text check(side in ('Buy','Sell','Rest')) not null,
- lot numeric(12,4), layers int, pnl numeric(18,2), note text default '',created timestamptz default now(),
+ capital numeric(14,2),balance numeric(14,2),"time" time,rr numeric(12,4),lot numeric(12,4), layers int, pnl numeric(18,2), note text default '',created timestamptz default now(),
  check(length(note)<=500 and ((side='Rest' and length(trim(note))>0 and pnl is null) or
  (side<>'Rest' and symbol ~ '^[A-Z0-9._/-]{1,20}$' and lot>0 and layers between 1 and 10000 and pnl is not null and lot is not null and layers is not null))));
 create index journal on panglima.entry(owner,day desc,created desc);
@@ -90,6 +90,16 @@ begin
  if not exists(select from panglima.member where id=u and not mentor) then raise exception 'Student required';end if;
  end if;
  if op='save' and not me.mentor then
+ if p->>'side'='Rest' then
+   p:=p - 'capital' - 'balance' - 'pnl' - 'lot' - 'layers';
+ else
+   if coalesce(p->>'capital','') !~ '^[0-9]{1,12}([.][0-9]{1,2})?$'
+      or coalesce(p->>'balance','') !~ '^[0-9]{1,12}([.][0-9]{1,2})?$'
+      or (p->>'capital')::numeric<=0
+      or coalesce(p->>'lot','') !~ '^[0-9]{1,8}([.][0-9]{1,4})?$'
+      or (p->>'lot')::numeric<=0 then raise exception 'Invalid trade amounts';end if;
+   p:=p || jsonb_build_object('pnl',(p->>'balance')::numeric-(p->>'capital')::numeric);
+ end if;
  dt:=(p->>'day')::date;
  if dt>panglima.today() then raise exception 'Future date';end if;
  if exists(select from panglima.entry where owner=u and day=dt and (side='Rest' or p->>'side'='Rest') and id<>(p->>'key')::uuid) then raise exception 'No Trade conflict';end if;
@@ -103,7 +113,7 @@ begin
  dt:=coalesce((p->>'from')::date,'1900-01-01');
  select jsonb_build_object('total',count(*),'wins',count(*) filter(where pnl>0),'losses',count(*) filter(where pnl<0),'net',coalesce(sum(pnl),0),'volume',coalesce(sum(lot*layers),0))
  into result from panglima.entry where owner=u and day>=dt and side<>'Rest';
- return result||jsonb_build_object('rows',coalesce((select jsonb_agg(t) from (select * from panglima.entry where owner=u and day>=dt order by day desc,created desc,id limit 26 offset n*25)t),'[]'),
+ return result||jsonb_build_object('rows',coalesce((select jsonb_agg(t) from (select * from panglima.entry where owner=u and day>=dt order by day desc,created desc,id limit case when p->>'full'='true' then null else 26 end offset n*25)t),'[]'),
  'series',coalesce((select jsonb_agg(t) from (select day,sum(pnl) net from panglima.entry where owner=u and day>=dt and side<>'Rest' group by day order by day desc limit 90)t),'[]'));
  end if;
  raise exception 'Unknown action';

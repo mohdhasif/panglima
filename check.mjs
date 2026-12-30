@@ -53,7 +53,13 @@ try {
   await btn("All Trades");
   await btn("Add trade");
   await p.fill("[name=symbol]", "EURUSD");
-  await p.fill("[name=pnl]", "20");
+  await p.fill("[name=capital]", "50");
+  await p.fill("[name=balance]", "200");
+  await p.fill("[name=layers]", "30");
+  const summary = await p.locator(".trade-summary").innerText();
+  for (const value of ["0.30", "+150.00", "+300.00%", "Win"])
+    if (!summary.includes(value)) throw Error(summary);
+  await p.fill("[name=balance]", "70");
   await btn("Confirm");
   await p.waitForSelector("text=+20.00");
   await p.reload();
@@ -61,6 +67,11 @@ try {
   await btn("Trade Journal");
   await p.waitForSelector("text=+20.00");
   await btn("Edit");
+  if (
+    (await p.inputValue("[name=capital]")) !== "50" ||
+    (await p.inputValue("[name=balance]")) !== "70"
+  )
+    throw Error("Trade amounts lost");
   await btn("Remove");
   await btn("Confirm");
   await p.waitForSelector(".overlay", { state: "detached" });
@@ -68,13 +79,15 @@ try {
   await p.reload();
   await p.waitForSelector(".graph");
   await btn("Sign up");
+  if (await p.locator("[name=capital]").count())
+    throw Error("Capital on signup");
   const user = "test" + Date.now();
   for (const [k, v] of Object.entries({
     name: user,
     username: user,
     email: user + "@example.test",
     phone: "0123456789",
-    capital: "100",
+
     broker: "Test",
   }))
     await p.fill("[name=" + k + "]", v);
