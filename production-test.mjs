@@ -1,4 +1,4 @@
-// Runs schema.sql + contest.sql + production.sql against a small stand-in for Supabase Auth.
+// Runs schema.sql + contest.sql + library.sql + production.sql against a small stand-in for Supabase Auth.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -15,6 +15,7 @@ grant all on auth.users to supabase_auth_admin;
 alter default privileges in schema public grant execute on functions to anon,authenticated,service_role;`);
 await db.exec(readFileSync("schema.sql", "utf8"));
 await db.exec(readFileSync("contest.sql", "utf8"));
+await db.exec(readFileSync("library.sql", "utf8"));
 await db.exec(readFileSync("production.sql", "utf8"));
 
 // Runs one statement as a database role, with an optional signed-in user.
@@ -242,6 +243,12 @@ assert.ok(!mailbox.some((m) => m.to === "badrul@example.test" && /New contest/.t
 for (const role of ["anon", "authenticated", "panglima_worker"])
   await assert.rejects(as(role, "select * from panglima.contest", [], a), /permission denied/);
 
+// A library link saved by the mentor reaches every active student.
+const zoom = { resource: "zoom", url: "https://zoom.us/j/123" };
+await assert.rejects(call(b, "library", zoom), /Invalid update/);
+await call(boss, "library", zoom);
+for (const id of [a, b]) assert.equal((await call(id, "library")).zoom, zoom.url);
+
 // Email change and account deletion follow the login
 await as("supabase_auth_admin", "update auth.users set email='New@example.test' where id=$1", [a]);
 assert.equal((await call(a, "me")).email, "new@example.test");
@@ -249,5 +256,5 @@ assert.equal((await call(a, "me")).status, "active");
 await as("supabase_auth_admin", "delete from auth.users where id=$1", [a]);
 await assert.rejects(call(a, "me"), /Unauthorized/);
 assert.equal((await db.query("select * from panglima.entry where owner=$1", [a])).rows.length, 0);
-console.log("PASS: signup, verification, saved fields, isolation, profile, access, worker role, email settings, alerts, weekly report, contest, deletion");
+console.log("PASS: signup, verification, saved fields, isolation, profile, access, worker role, email settings, alerts, weekly report, contest, library, deletion");
 await db.close();

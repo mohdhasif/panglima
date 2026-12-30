@@ -2,11 +2,13 @@ node_modules/
 dist/
 .demo-db/
 .env*
+!.env.app
 *.log
 *.png
 *.zip
 .demo-db-panglima/
 
 dist-preview/
+dist-app/
 .vercel/
 .wrangler/

@@ -179,7 +179,11 @@ function App() {
       await fn();
     } catch (e: any) {
       A(
-        /unique|already|duplicate|saving new user/i.test(e.message)
+        /invalid login credentials/i.test(e.message)
+          ? "Wrong email or password."
+          : /email not confirmed/i.test(e.message)
+            ? "Confirm your email first. Use Resend email if you did not receive it."
+            : /unique|already|duplicate|saving new user/i.test(e.message)
           ? "Check your username or try signing in."
           : e.message?.includes("No Trade")
             ? "A conflicting entry exists for this date."
@@ -451,7 +455,11 @@ function App() {
                 </label>
               )}
               <button className="primary" disabled={busy}>
-                {signup ? "Submit application" : "Continue"}
+                {signup
+                  ? "Submit application"
+                  : tab === "home"
+                    ? "Sign in"
+                    : "Continue"}
               </button>
             </form>
           )}

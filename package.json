@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit --jsx react --moduleResolution bundler --module esnext --target es2022 --skipLibCheck main.tsx vite-env.d.ts",
     "worker": "node worker.mjs",
     "push:keys": "node push-keys.mjs",
+    "build:app": "vite build --mode app --outDir dist-app",
     "build:preview": "vite build --mode preview --outDir dist-preview"
   },
   "keywords": [],
