@@ -1,9 +1,9 @@
 name: Pang Lima worker
 on:
-  # Paused until the production database and secrets are ready. To run every hour
-  # (UTC), uncomment. Reminders are de-duplicated, so repeat runs send nothing new.
-  # schedule:
-  #   - cron: "0 * * * *"
+  # Every hour, away from the busy start of the hour when GitHub delays or drops
+  # runs. Notices are de-duplicated, so repeat runs send nothing new.
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
