@@ -1,5 +1,7 @@
 import pg from "pg";
 import nodemailer from "nodemailer";
+import { sendNotification } from "web-push";
+import { deliver } from "./push.mjs";
 const env = process.env;
 for (const k of [
   "PANGLIMA_DATABASE_URL",
@@ -53,6 +55,22 @@ const templates = {
 await sql.connect();
 try {
   await sql.query("select panglima.check_days()");
+  // Push is optional and must never stop the emails below.
+  if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT)
+    try {
+      const vapidDetails = {
+        subject: env.VAPID_SUBJECT,
+        publicKey: env.VAPID_PUBLIC_KEY,
+        privateKey: env.VAPID_PRIVATE_KEY,
+      };
+      await deliver(
+        (q, p) => sql.query(q, p),
+        (device, body) =>
+          sendNotification(device, body, { vapidDetails, TTL: 86400, timeout: 10000 }),
+      );
+    } catch (e) {
+      console.error("Push delivery stopped", e.code || e.message);
+    }
   for (let i = 0; i < 50; i++) {
     const {
       rows: [r],

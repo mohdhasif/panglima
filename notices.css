@@ -1,0 +1,58 @@
+.notice {
+  margin: 0;
+  padding: 10px 16px;
+  background: #3a2a10;
+  color: #ffd98a;
+  border-bottom: 1px solid #5c4316;
+  font-size: 14px;
+}
+
+.popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.6);
+  padding: 16px;
+}
+
+.popup {
+  max-width: 440px;
+  width: 100%;
+  background: #17151a;
+  color: white;
+  border: 1px solid #3a3440;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.popup h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.popup ul {
+  margin: 8px 0 16px;
+  padding-left: 18px;
+}
+
+.push {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.push-note {
+  width: 100%;
+  margin: 0;
+  font-size: 12px;
+}
+
+.pl-pop .pl-alert {
+  max-width: 280px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}

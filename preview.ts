@@ -89,8 +89,36 @@ export function previewApi(
     return save(uid);
   }
   if (!me) throw Error("session");
+  const gapOf = (m: any) => {
+    const all = db.entries.filter((e: any) => e.owner === m.id);
+    let gap = 0;
+    for (let i = 1; i <= 140 && iso(i) >= m.since; i++) {
+      if (
+        all.some(
+          (e: any) => e.day === iso(i) && (e.side !== "Rest" || db.rules.rest),
+        )
+      )
+        break;
+      if (!db.rules.weekdays || ![0, 6].includes(new Date(iso(i)).getUTCDay()))
+        gap++;
+    }
+    return gap;
+  };
   if (op === "me")
-    return save({ ...me, today: iso(), restActive: db.rules.rest });
+    return save({
+      ...me,
+      today: iso(),
+      restActive: db.rules.rest,
+      events: db.mail.filter((x: any) => x.recipient === (me.mentor ? "ADMIN" : me.email)),
+      reminder: db.rules.reminder,
+      blockday: db.rules.blockday,
+      gap: me.status === "active" && !me.mentor ? gapOf(me) : null,
+      inactive: me.mentor
+        ? db.members
+            .filter((m: any) => m.status === "suspended" && m.reason === "Inactive")
+            .map((m: any) => ({ id: m.id, email: m.email, name: m.info.name, ts: m.since }))
+        : null,
+    });
   if (op === "profile") {
     me.info = {
       ...me.info,
@@ -105,6 +133,8 @@ export function previewApi(
     return save(true);
   }
   if (me.status !== "active") throw Error("inactive");
+  // The preview has no server, so the browser keeps the subscription itself.
+  if (op === "subscribe" || op === "unsubscribe") return save(true);
   if (me.mentor) {
     if (op === "inbox") return db.mail;
     if (op === "members") {

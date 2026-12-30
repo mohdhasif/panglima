@@ -23,7 +23,9 @@ import {
 } from "lucide-react";
 import "./style.css";
 import "./trade-summary.css";
+import "./notices.css";
 import Terminal from "./Terminal";
+import { PushControl, inactiveText } from "./notices";
 import "./terminal.css";
 import { previewApi } from "./preview";
 const preview =
@@ -140,7 +142,8 @@ function App() {
     [busy, B] = S(false),
     [rev, V] = S(0),
     [open, O] = S(false),
-    [msg, G] = S("");
+    [msg, G] = S(""),
+    [noticeClosed, setNoticeClosed] = S(false);
   // Profile for the current user and reload counter; reused across tab changes.
   const meCache = React.useRef<{ key: string; m: any } | null>(null);
   const mentor = me?.mentor,
@@ -568,8 +571,46 @@ function App() {
       reload();
     });
   }
+  // Admin popup: students suspended for inactivity that this browser has not
+  // seen yet. The newest timestamp is remembered in localStorage.
+  const inactiveSeen = localStorage.getItem("pl-inactive-seen") || "";
+  const newInactive = mentor
+    ? (me.inactive || []).filter((x: any) => x.ts > inactiveSeen)
+    : [];
+  const showInactive = newInactive.length > 0 && !noticeClosed;
+  function closeInactive() {
+    const newest = (me.inactive || []).reduce(
+      (t: string, x: any) => (x.ts > t ? x.ts : t),
+      inactiveSeen,
+    );
+    if (newest) localStorage.setItem("pl-inactive-seen", newest);
+    setNoticeClosed(true);
+  }
   return (
     <>
+      {!mentor && inactiveText(me) && (
+        <div className="notice" role="status">
+          {inactiveText(me)}
+        </div>
+      )}
+      {showInactive && (
+        <div className="popup-backdrop">
+          <section className="popup" role="dialog" aria-modal="true" aria-labelledby="inactive-title">
+            <h2 id="inactive-title">{"Suspended for inactivity"}</h2>
+            <p>{`These students had no trade for ${me.blockday} days and were blocked:`}</p>
+            <ul>
+              {newInactive.map((x: any) => (
+                <li key={x.id}>
+                  {x.name} · {x.email}
+                </li>
+              ))}
+            </ul>
+            <button className="primary" onClick={closeInactive}>
+              {"Close"}
+            </button>
+          </section>
+        </div>
+      )}
       {tab === "home" && (!mentor || chosen) ? (
         <Terminal
           key={who.id}
@@ -592,6 +633,7 @@ function App() {
           <aside className={open ? "open" : ""}>
             <Brand />
             <small>{mentor ? "MENTOR" : "STUDENT"}</small>
+            {mentor && <PushControl api={api} cloud={cloud} />}
             {nav.map(([k, Icon, title]) => (
               <button
                 key={k}

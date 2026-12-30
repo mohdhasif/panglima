@@ -1,4 +1,5 @@
 import React, { useState as S, useEffect as E } from "react";
+import { PushControl, alertsOf } from "./notices";
 import {
   ChartNoAxesCombined,
   ChartColumnIncreasing,
@@ -432,6 +433,7 @@ export default function Terminal({
           '{"Email Notifications":true,"Performance Alerts":true,"Weekly Report":true,"Dark Mode":true}',
       ),
     );
+  const alerts = alertsOf(user);
   const info = user.info,
     currency = info.currency || "USD",
     current = date || rows[0]?.day || today;
@@ -792,7 +794,7 @@ export default function Terminal({
               </button>
             )}
             <button
-              className={user.events?.length ? "pl-bell" : ""}
+              className={alerts.length ? "pl-bell" : ""}
               aria-label="Notifications"
               onClick={(e) => {
                 e.stopPropagation();
@@ -824,15 +826,16 @@ export default function Terminal({
               {pop === "alerts" ? (
                 <>
                   <h3>Notifications</h3>
-                  {user.events?.length ? (
-                    user.events.map((e: any) => (
-                      <p key={e.id}>
-                        {e.event} · {e.created.slice(0, 10)}
+                  {alerts.length ? (
+                    alerts.map((x) => (
+                      <p key={x.id} className="pl-alert">
+                        {x.text}
                       </p>
                     ))
                   ) : (
                     <p>No new alerts.</p>
                   )}
+                  {!admin && <PushControl api={api} cloud={cloud} />}
                   <button
                     onClick={() => {
                       jump(4);
@@ -1366,6 +1369,7 @@ export default function Terminal({
                       "Performance Alerts",
                       "Weekly Report",
                     ])}
+                    {!admin && <PushControl api={api} cloud={cloud} />}
                   </Panel>
                 )}
                 {(pref === "Appearance" || pref === "Profile") && (

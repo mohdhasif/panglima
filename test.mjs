@@ -69,7 +69,19 @@ assert.equal(
   ).rows.length,
   1,
 );
+const suspended = await call(a, "me");
+assert.equal(suspended.gap, null);
+assert.ok(
+  (await call(admin, "me")).inactive.some((x) => x.id === a),
+  "admin sees inactivity suspension",
+);
+assert.equal((await call(admin, "me")).reminder, 3);
+assert.equal((await call(admin, "me")).blockday, 5);
 await call(admin, "decide", { id: a, status: "active" });
+const restored = await call(a, "me");
+assert.equal(restored.status, "active");
+assert.equal(restored.gap, 0);
+assert.equal(restored.inactive, null);
 console.log(
   "PASS: roles, approval, journal, lot, retry, conflict, weekend, reminders, suspension, reactivation",
 );

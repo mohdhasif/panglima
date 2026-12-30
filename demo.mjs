@@ -54,6 +54,48 @@ export default function demo() {
     name: "local-demo",
     apply: "serve",
     configureServer(server) {
+      // Sends one real push to this browser, so notifications can be tried locally.
+      server.middlewares.use("/_push", async (req, res) => {
+        try {
+          if (
+            req.method !== "POST" ||
+            req.headers["content-type"] !== "application/json" ||
+            req.headers.origin !== "http://" + req.headers.host ||
+            !/^localhost:|^127\.0\.0\.1:/.test(req.headers.host)
+          )
+            throw Error("Local only");
+          let s = "";
+          for await (const c of req) if ((s += c).length > 4096) throw Error("Size");
+          const sub = JSON.parse(s);
+          if (!/^https:\/\/(fcm\.googleapis\.com|[a-z0-9.-]+\.(push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com))\//.test(sub.endpoint))
+            throw Error("Unknown push service");
+          const { loadEnv } = await import("vite");
+          const env = loadEnv("development", server.config.root, "");
+          const { sendNotification } = await import("web-push");
+          const { messages } = await import("./push.mjs");
+          const [title, body] = messages("reminder", { reminder: 3, blockday: 5 });
+          setTimeout(
+            () =>
+              sendNotification(sub, JSON.stringify({ title, body, tag: "pl-test" }), {
+                  vapidDetails: {
+                    subject: env.VAPID_SUBJECT,
+                    publicKey: env.VAPID_PUBLIC_KEY,
+                    privateKey: env.VAPID_PRIVATE_KEY,
+                  },
+                  TTL: 60,
+                })
+                .then((r) => console.log("Test push accepted", r.statusCode))
+                .catch((e) => console.error("Test push failed", e.statusCode || e.message)),
+            10000,
+          );
+          res.statusCode = 202;
+          res.end();
+        } catch (e) {
+          console.error(e.message);
+          res.statusCode = 400;
+          res.end();
+        }
+      });
       server.middlewares.use("/_demo", async (req, res) => {
         res.setHeader("Content-Type", "application/json");
         try {

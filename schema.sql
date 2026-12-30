@@ -18,7 +18,9 @@ create table panglima.entry(id uuid primary key, owner uuid references panglima.
  (side<>'Rest' and symbol ~ '^[A-Z0-9._/-]{1,20}$' and lot>0 and layers between 1 and 10000 and pnl is not null and lot is not null and layers is not null))));
 create index journal on panglima.entry(owner,day desc,created desc);
 create unique index rest_once on panglima.entry(owner,day) where side='Rest';
-create table panglima.mail(id bigint generated always as identity primary key,recipient text, event text, member uuid references panglima.member on delete cascade,detail text, created timestamptz default now(),sent timestamptz,attempt int default 0,due timestamptz default now(),unique(recipient,event,member,detail));
+create table panglima.mail(id bigint generated always as identity primary key,recipient text, event text, member uuid references panglima.member on delete cascade,detail text, created timestamptz default now(),sent timestamptz,attempt int default 0,due timestamptz default now(),pushed timestamptz,unique(recipient,event,member,detail));
+create table panglima.push(endpoint text primary key check(length(endpoint)<=1000 and endpoint ~ '^https://(fcm[.]googleapis[.]com|[a-z0-9.-]+[.]push[.]services[.]mozilla[.]com|[a-z0-9.-]+[.]push[.]apple[.]com|[a-z0-9.-]+[.]notify[.]windows[.]com)/'),member uuid not null references panglima.member on delete cascade,keys jsonb not null check(coalesce(length(keys->>'p256dh') between 40 and 200 and length(keys->>'auth') between 10 and 100,false)),created timestamptz default now());
+create index push_member on panglima.push(member);
 create table panglima.rules(singleton boolean primary key default true check(singleton), reminder int not null default 3, warning int not null default 4, blockday int not null default 5, weekdays boolean not null default false, rest boolean not null default false, check(reminder>=1 and warning>reminder and blockday>warning and blockday<=90));
 insert into panglima.rules default values;
 create table panglima.audit(actor uuid, member uuid,event text,detail text,created timestamptz default now());
@@ -27,6 +29,7 @@ alter table panglima.entry enable row level security;
 alter table panglima.rules enable row level security;
 alter table panglima.audit enable row level security;
 alter table panglima.mail enable row level security;
+alter table panglima.push enable row level security;
 create function panglima.enqueue(u uuid,ev text,msg text,admin boolean default false) returns void language sql as $$
 insert into panglima.mail(recipient,event,member,detail) select case when admin then 'ADMIN' else email end,ev,id,msg from panglima.member where id=u on conflict do nothing$$;
 create function panglima.on_application() returns trigger language plpgsql set search_path='' as $$
@@ -60,9 +63,21 @@ declare me panglima.member; m panglima.member; u uuid; result jsonb; dt date; n 
 begin
  select * into me from panglima.member where id=actor_id for update;
  if not found then raise exception 'Unauthorized';end if;
- if op='me' then return to_jsonb(me)||jsonb_build_object('today',panglima.today(),'restActive',(select rest from panglima.rules)); end if;
+ if op='me' then return to_jsonb(me)||jsonb_build_object('today',panglima.today(),'restActive',(select rest from panglima.rules),
+ 'events',(select coalesce(jsonb_agg(t order by t.id desc),'[]') from (select e.id,e.event,e.created from panglima.mail e where e.created>now()-interval '7 days' and case when me.mentor then e.recipient='ADMIN' else e.member=me.id and e.recipient<>'ADMIN' end order by e.id desc limit 20)t),
+ 'reminder',(select reminder from panglima.rules),'blockday',(select blockday from panglima.rules),
+ 'gap',case when me.status='active' and not me.mentor then panglima.gap(me.id,panglima.today()) end,
+ 'inactive',case when me.mentor then (select coalesce(jsonb_agg(t order by t.ts desc),'[]') from (select sm.id,sm.email,sm.info->>'name' name,a.created ts from panglima.audit a join panglima.member sm on sm.id=a.member where a.actor is null and a.event='suspended' and sm.status='suspended' and a.created>now()-interval '7 days')t) end); end if;
  if me.status<>'active' then raise exception 'No access';end if;
  u:=me.id;
+ if op='subscribe' then
+ insert into panglima.push(endpoint,member,keys) values(p->>'endpoint',u,jsonb_build_object('p256dh',p->'keys'->>'p256dh','auth',p->'keys'->>'auth'))
+ on conflict(endpoint) do update set member=excluded.member,keys=excluded.keys,created=now();
+ delete from panglima.push d where d.member=u and d.endpoint not in (select k.endpoint from panglima.push k where k.member=u order by k.created desc limit 10);
+ return 'true';
+ elsif op='unsubscribe' then
+ delete from panglima.push where member=u and endpoint=p->>'endpoint';return 'true';
+ end if;
  if me.mentor then
  if op='rules' then
  if p ? 'reminder' then
