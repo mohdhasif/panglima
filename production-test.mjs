@@ -56,8 +56,13 @@ const users = async () => (await db.query("select count(*)::int n from auth.user
 await assert.rejects(signup("other", info("ALYA")), /userhandle/, "username is unique");
 await assert.rejects(signup("nophone", info("nophone", { phone: "" })));
 await assert.rejects(signup("longone", info("longone", { broker: "x".repeat(121) })));
-await assert.rejects(as("supabase_auth_admin", "insert into auth.users(email) values('x@example.test')"), /Student details/);
 assert.equal(await users(), 3, "a rejected signup leaves no login behind");
+// Another system in the same project signs up, confirms and changes its login.
+const [other] = await as("supabase_auth_admin", "insert into auth.users(email) values('other@example.test') returning id");
+await confirm(other.id);
+await assert.rejects(call(other.id, "me"), /Unauthorized/);
+await assert.rejects(call(other.id, "members"), /Unauthorized/);
+assert.equal((await db.query("select count(*)::int n from panglima.member")).rows[0].n, 3);
 await assert.rejects(db.query("select panglima.make_mentor('boss@example.test')"), /No confirmed/);
 for (const id of [boss, a, b]) await confirm(id);
 assert.equal((await call(a, "me")).status, "pending");

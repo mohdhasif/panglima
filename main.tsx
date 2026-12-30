@@ -40,9 +40,7 @@ const env = import.meta.env,
 // Supabase is loaded only when a real backend is configured, so the demo
 // bundle does not download it.
 const db =
-  demo ||
-  !env.VITE_SUPABASE_URL ||
-  env.VITE_SUPABASE_URL.includes("avckysyinlnefzdhnfpg")
+  demo || !env.VITE_SUPABASE_URL
     ? null
     : (await import("@supabase/supabase-js")).createClient(
         env.VITE_SUPABASE_URL,
@@ -368,7 +366,7 @@ function App() {
     });
   }
   if (!demo && !db)
-    return <p>Production access requires an isolated Pang Lima backend.</p>;
+    return <p>Production access requires a Pang Lima database.</p>;
   if (!id)
     return (
       <div className="auth">

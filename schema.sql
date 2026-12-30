@@ -19,6 +19,7 @@ create table panglima.entry(id uuid primary key, owner uuid references panglima.
 create index journal on panglima.entry(owner,day desc,created desc);
 create unique index rest_once on panglima.entry(owner,day) where side='Rest';
 create table panglima.mail(id bigint generated always as identity primary key,recipient text, event text, member uuid references panglima.member on delete cascade,detail text, created timestamptz default now(),sent timestamptz,attempt int default 0,due timestamptz default now(),pushed timestamptz,email boolean not null default true,data jsonb,unique(recipient,event,member,detail));
+create index mail_member on panglima.mail(member,id desc);
 create table panglima.push(endpoint text primary key check(length(endpoint)<=1000 and endpoint ~ '^https://(fcm[.]googleapis[.]com|[a-z0-9.-]+[.]push[.]services[.]mozilla[.]com|[a-z0-9.-]+[.]push[.]apple[.]com|[a-z0-9.-]+[.]notify[.]windows[.]com)/'),member uuid not null references panglima.member on delete cascade,keys jsonb not null check(coalesce(length(keys->>'p256dh') between 40 and 200 and length(keys->>'auth') between 10 and 100,false)),created timestamptz default now());
 create index push_member on panglima.push(member);
 create table panglima.rules(singleton boolean primary key default true check(singleton), reminder int not null default 3, warning int not null default 4, blockday int not null default 5, weekdays boolean not null default false, rest boolean not null default false, check(reminder>=1 and warning>reminder and blockday>warning and blockday<=90));

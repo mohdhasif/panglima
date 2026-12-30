@@ -1,18 +1,20 @@
 -- Connects the panglima schema to Supabase Auth.
--- Apply once, after schema.sql and contest.sql, and ONLY in a project dedicated to Pang Lima.
--- Never apply it to the shared whatsapplink project: every signup there would
--- have to be a Pang Lima student.
+-- Apply once. In whatsapplink, apply migrations/2026-12-30-shared-upgrade.sql first.
+-- In an empty project, apply schema.sql and contest.sql first.
+-- Logins of the other systems in the same project are left alone: they get no
+-- Pang Lima profile, and pang_api refuses them.
 begin;
 
 -- Deleting a login also deletes the student's profile, journal and devices.
 alter table panglima.member add constraint member_login foreign key(id) references auth.users(id) on delete cascade;
 
--- Each signup becomes one application. Only known fields are copied, because the
--- browser controls this metadata. Any error cancels the signup.
+-- Each signup from the Pang Lima form becomes one application. Only known fields
+-- are copied, because the browser controls this metadata. An error cancels the signup.
 create function panglima.on_signup() returns trigger language plpgsql security definer set search_path='' as $$
 declare s jsonb:=new.raw_user_meta_data->'student'; clean jsonb;
 begin
- if s is null or jsonb_typeof(s)<>'object' then raise exception 'Student details required';end if;
+ if s is null then return new;end if;
+ if jsonb_typeof(s)<>'object' then raise exception 'Student details required';end if;
  select jsonb_object_agg(k,trim(s->>k)) into clean
  from unnest(array['name','username','phone','state','broker','currency','source','kind','referral']) k
  where nullif(trim(s->>k),'') is not null;
