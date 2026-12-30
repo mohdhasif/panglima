@@ -1,4 +1,4 @@
-// Runs schema.sql + production.sql against a small stand-in for Supabase Auth.
+// Runs schema.sql + contest.sql + production.sql against a small stand-in for Supabase Auth.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -14,6 +14,7 @@ grant usage on schema auth,public to anon,authenticated,service_role,supabase_au
 grant all on auth.users to supabase_auth_admin;
 alter default privileges in schema public grant execute on functions to anon,authenticated,service_role;`);
 await db.exec(readFileSync("schema.sql", "utf8"));
+await db.exec(readFileSync("contest.sql", "utf8"));
 await db.exec(readFileSync("production.sql", "utf8"));
 
 // Runs one statement as a database role, with an optional signed-in user.
@@ -214,6 +215,28 @@ for (const sql of [
 ])
   await assert.rejects(worker(sql), /permission denied/, sql);
 
+// Contest through the production entry point. Student b has email switched off.
+await call(boss, "decide", { id: b, status: "active" });
+await lose("10:00", { balance: "1100" });
+const contest = (user, p = {}) => call(user, "contest", p);
+await assert.rejects(contest(b, { action: "create" }), /Mentor required/);
+await contest(boss, { action: "create", title: "Growth", category: "Growth", prize: "Gift", rules: "", picture: "data:image/jpeg;base64," + "A".repeat(5900), starts: day, ends: day, minimum: 1 });
+const [open] = (await contest(b)).items;
+assert.equal(open.board[0].handle, "badrul");
+assert.ok(!JSON.stringify(open).includes(b), "student ids stay private");
+assert.equal((await queued(b, "contest_open"))[0].email, false);
+assert.equal((await queued(a, "contest_open"))[0].email, true);
+await db.query("update panglima.contest set starts=starts-1,ends=ends-1");
+await db.query("update panglima.entry set day=day-1 where owner=$1", [b]);
+await contest(boss, { action: "finish", id: open.id });
+assert.equal((await queued(b, "contest_won"))[0].email, true, "prizes are always emailed");
+mailbox.length = 0;
+await post();
+assert.ok(mailbox.some((m) => m.to === "badrul@example.test" && /won a contest/.test(m.subject)));
+assert.ok(!mailbox.some((m) => m.to === "badrul@example.test" && /New contest/.test(m.subject)));
+for (const role of ["anon", "authenticated", "panglima_worker"])
+  await assert.rejects(as(role, "select * from panglima.contest", [], a), /permission denied/);
+
 // Email change and account deletion follow the login
 await as("supabase_auth_admin", "update auth.users set email='New@example.test' where id=$1", [a]);
 assert.equal((await call(a, "me")).email, "new@example.test");
@@ -221,5 +244,5 @@ assert.equal((await call(a, "me")).status, "active");
 await as("supabase_auth_admin", "delete from auth.users where id=$1", [a]);
 await assert.rejects(call(a, "me"), /Unauthorized/);
 assert.equal((await db.query("select * from panglima.entry where owner=$1", [a])).rows.length, 0);
-console.log("PASS: signup, verification, saved fields, isolation, profile, access, worker role, email settings, alerts, weekly report, deletion");
+console.log("PASS: signup, verification, saved fields, isolation, profile, access, worker role, email settings, alerts, weekly report, contest, deletion");
 await db.close();

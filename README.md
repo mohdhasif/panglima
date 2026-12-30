@@ -27,13 +27,13 @@ The panglima schema is already installed in the shared whatsapplink project. Do 
 
 ## Production database
 
-Use a new Supabase project that serves only Pang Lima. Apply schema.sql, then production.sql, once each. Do not apply the files in migrations or any demo SQL. production.sql turns each Auth signup into an application, moves it to the mentor queue when the email is confirmed, and adds pang_api, the only function the browser can call. Keep email confirmation enabled in Auth and do not add panglima to the exposed schemas.
+Use a new Supabase project that serves only Pang Lima. Apply schema.sql, contest.sql, then production.sql, once each. Do not apply the files in migrations or any demo SQL. production.sql turns each Auth signup into an application, moves it to the mentor queue when the email is confirmed, and adds pang_api, the only function the browser can call. Keep email confirmation enabled in Auth and do not add panglima to the exposed schemas.
 
 To appoint the first mentor, register in the app, confirm the email, then run `select panglima.make_mentor('name@example.com');` in the SQL editor.
 
 production-test.mjs checks this setup in PGlite with a stand-in for Supabase Auth. Repeat the signup and login checks on the real project before accepting students.
 
-Students control three settings. Email Notifications stops reminder, alert and report emails, never emails about approval or suspension. Performance Alerts reports three losses in a row or a daily loss of 5% of that day's first capital, for trades dated today or yesterday. Weekly Report summarises the previous Monday to Sunday from Monday 8 am Malaysia time, if there were trades. All of them also appear under the bell and by push. The demo does not send them.
+Students control three settings. Email Notifications stops reminder, alert, report and new contest emails, never emails about approval, suspension or a prize. Performance Alerts reports three losses in a row or a daily loss of 5% of that day's first capital, for trades dated today or yesterday. Weekly Report summarises the previous Monday to Sunday from Monday 8 am Malaysia time, if there were trades. All of them also appear under the bell and by push. The demo does not send them.
 
 The worker connects as panglima_worker, which cannot log in until you set a password privately. Put its connection string, without an sslmode parameter, in PANGLIMA_DATABASE_URL and the project's CA certificate in PANGLIMA_DATABASE_CA. Configure SMTP, sender and admin addresses separately. Review security and load before accepting students.
 

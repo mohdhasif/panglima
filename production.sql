@@ -1,5 +1,5 @@
 -- Connects the panglima schema to Supabase Auth.
--- Apply once, after schema.sql, and ONLY in a project dedicated to Pang Lima.
+-- Apply once, after schema.sql and contest.sql, and ONLY in a project dedicated to Pang Lima.
 -- Never apply it to the shared whatsapplink project: every signup there would
 -- have to be a Pang Lima student.
 begin;

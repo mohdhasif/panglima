@@ -14,6 +14,8 @@ export const messages = (event, rules, data) =>
     ],
     suspended: ["Account suspended", "Your access was blocked for inactivity or by your mentor. Contact your mentor."],
     reactivated: ["Access restored", "You can sign in again."],
+    contest_open: ["New contest", "Open Contest to see the dates, rules and prize."],
+    contest_won: ["You won a contest", "Open Past Winners in Contest for the result."],
     streak: ["3 losing trades in a row", "Consider a break and review your plan before the next trade."],
     dayloss: ["Daily loss alert", `Your trades on ${data?.day} are down ${data?.percent}%. Review your risk.`],
     weekly: ["Weekly report ready", `${data?.trades} trades, net ${data?.net} ${data?.currency}. Open the app for details.`],

@@ -63,12 +63,15 @@ try {
   await p.fill("[name=layers]", "4");
   const verifyLots = async () => {
     const headers = await p.locator("thead th").allTextContents();
-    const row = p.locator("tbody tr").filter({hasText:"+20.00"}).first();
+    const row = p.locator("tbody tr").filter({ hasText: "+20.00" }).first();
     const cells = await row.locator("td").allTextContents();
     for (const [column, value] of Object.entries({
-      "Lot Size": "0.01", Layers: "4", "Total Lot Size": "0.04",
+      "Lot Size": "0.01",
+      Layers: "4",
+      "Total Lot Size": "0.04",
     })) {
-      if (cells[headers.indexOf(column)] !== value) throw Error(column + " mismatch");
+      if (cells[headers.indexOf(column)] !== value)
+        throw Error(column + " mismatch");
     }
   };
   await btn("Confirm");

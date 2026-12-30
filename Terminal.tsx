@@ -42,14 +42,16 @@ const pages = [
   "Analytics",
   "Reports",
   "Trade Journal",
-  "Settings","Contest",
+  "Settings",
+  "Contest",
 ];
 const icons = [
   ChartColumnIncreasing,
   ChartNoAxesCombined,
   FileChartColumn,
   BookOpen,
-  Settings,Trophy,
+  Settings,
+  Trophy,
 ];
 const monthNames = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const fmt = (v: number, d = 2) =>
@@ -1248,7 +1250,9 @@ export default function Terminal({
                         </td>
                         <td>{e.side === "Rest" ? "—" : (e.layers ?? "—")}</td>
                         <td>
-                          {totalLots(e) == null ? "—" : lotFormat.format(totalLots(e)!)}
+                          {totalLots(e) == null
+                            ? "—"
+                            : lotFormat.format(totalLots(e)!)}
                         </td>
                         <td title={"After trade (" + currency + ")"}>
                           {after(e) == null ? "—" : fmt(after(e))}
@@ -1291,8 +1295,8 @@ export default function Terminal({
                   {display.length} entries ·{" "}
                   {lotFormat.format(
                     display.reduce((n, x) => n + (totalLots(x) ?? 0), 0),
-                  )} lots
-                  this month
+                  )}{" "}
+                  lots this month
                 </span>
                 <button disabled={!at} onClick={() => paginate(at - 1)}>
                   <ChevronLeft />
@@ -1318,7 +1322,7 @@ export default function Terminal({
             </Panel>
           </>
         )}
-        {page===5 && <Contest api={api} demo={!!demo}/>}
+        {page === 5 && <Contest api={api} demo={!!demo} />}
         {page === 4 && (
           <>
             <div className="pl-tools line">

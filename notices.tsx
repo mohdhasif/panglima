@@ -6,6 +6,8 @@ const labels: Record<string, string> = {
   rejected: "Application not approved",
   suspended: "Account suspended",
   reactivated: "Access restored",
+  contest_open: "New contest",
+  contest_won: "You won a contest",
   streak: "3 losing trades in a row. Review your plan",
 };
 const textOf = ({ event, data: d }: any) =>

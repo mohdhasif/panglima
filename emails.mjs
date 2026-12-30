@@ -28,7 +28,7 @@ const templates = {
     "Account suspended",
     "Access has been suspended. Contact your mentor for a review.",
   ],
-  contest_open: () => ["New contest", "Open Contest to see the dates, rules and prize."],
+  contest_open: () => ["New contest", "Open Contest to see the dates, rules and prize." + settings],
   contest_won: () => ["You won a contest", "Open Past Winners in Contest for the result. Contact your mentor to claim your prize."],
   reactivated: () => ["Access restored", "You can sign in again."],
   streak: () => [

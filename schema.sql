@@ -34,10 +34,11 @@ alter table panglima.push enable row level security;
 create function panglima.wants(info jsonb,setting text) returns boolean language sql immutable as $$
 select (info->'options'->>setting) is distinct from 'false'$$;
 -- Queues one notice for the app, push and email. Turning email off only stops
--- reminders, alerts and reports: decisions about the account are always emailed.
+-- reminders, alerts, reports and new contests: account decisions and prizes are
+-- always emailed.
 create function panglima.enqueue(u uuid,ev text,msg text,admin boolean default false,extra jsonb default null) returns void language sql as $$
 insert into panglima.mail(recipient,event,member,detail,data,email) select case when admin then 'ADMIN' else m.email end,ev,m.id,msg,extra,
-admin or ev not in ('reminder','warning','streak','dayloss','weekly') or panglima.wants(m.info,'Email Notifications')
+admin or ev not in ('reminder','warning','streak','dayloss','weekly','contest_open') or panglima.wants(m.info,'Email Notifications')
 from panglima.member m where m.id=u and not exists(select from panglima.mail x where x.member=u and x.event=ev and x.detail=msg and (x.recipient='ADMIN')=admin) on conflict do nothing$$;
 create function panglima.on_application() returns trigger language plpgsql set search_path='' as $$
 begin
