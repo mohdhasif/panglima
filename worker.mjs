@@ -15,7 +15,9 @@ for (const k of [
   if (!env[k]) throw Error("Missing " + k);
 const sql = new pg.Client({
   connectionString: env.PANGLIMA_DATABASE_URL,
-  ssl: { rejectUnauthorized: true },
+  // Supabase signs its database certificate with its own CA, which Node does not
+  // trust by default. Download it from the project's database settings.
+  ssl: { rejectUnauthorized: true, ca: env.PANGLIMA_DATABASE_CA || undefined },
 });
 const port = Number(env.SMTP_PORT || 587);
 const mail = nodemailer.createTransport({
@@ -54,7 +56,7 @@ const templates = {
 };
 await sql.connect();
 try {
-  await sql.query("select panglima.check_days()");
+  await sql.query("select panglima.run_checks()");
   // Push is optional and must never stop the emails below.
   if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT)
     try {

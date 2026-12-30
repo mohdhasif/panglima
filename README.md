@@ -25,4 +25,12 @@ The public GitHub repository mohdhasif/panglima is linked to panglima-preview-c7
 
 The panglima schema is already installed in the shared whatsapplink project. Do not reapply schema.sql or historical migrations. The five tables have RLS and no links to legacy tables. Do not use shared Auth or expose this schema through the Data API. Production requires an isolated backend that derives the actor UUID from a verified session rather than client input. The new demo-db.sql migration is applied once. demo_workspace, demo_person and demo_trade are separate from all real records. The template contains 96 synthetic trades. Each workspace stores only its changes. The Edge Function uses a private server credential with its SHA-256 digest deployed separately. Never commit the bridge credential. Run node demo-test.mjs to test the SQL in an empty PGlite database. Do not connect this simulated role switcher to production data.
 
-The optional worker is not scheduled. PANGLIMA_DATABASE_URL must point to a restricted server connection with only the required permissions in panglima. Configure SMTP, sender and admin addresses separately. Review security and load before accepting students.
+## Production database
+
+Use a new Supabase project that serves only Pang Lima. Apply schema.sql, then production.sql, once each. Do not apply the files in migrations or any demo SQL. production.sql turns each Auth signup into an application, moves it to the mentor queue when the email is confirmed, and adds pang_api, the only function the browser can call. Keep email confirmation enabled in Auth and do not add panglima to the exposed schemas.
+
+To appoint the first mentor, register in the app, confirm the email, then run `select panglima.make_mentor('name@example.com');` in the SQL editor.
+
+production-test.mjs checks this setup in PGlite with a stand-in for Supabase Auth. Repeat the signup and login checks on the real project before accepting students.
+
+The worker connects as panglima_worker, which cannot log in until you set a password privately. Put its connection string, without an sslmode parameter, in PANGLIMA_DATABASE_URL and the project's CA certificate in PANGLIMA_DATABASE_CA. Configure SMTP, sender and admin addresses separately. Review security and load before accepting students.

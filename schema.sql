@@ -81,7 +81,8 @@ begin
  if me.mentor then
  if op='rules' then
  if p ? 'reminder' then
- update panglima.rules set reminder=(p->>'reminder')::int,warning=(p->>'warning')::int,blockday=(p->>'blockday')::int,weekdays=(p->>'weekdays')::boolean,rest=(p->>'rest')::boolean;
+ -- Supabase's API connections reject an update without a where clause.
+ update panglima.rules set reminder=(p->>'reminder')::int,warning=(p->>'warning')::int,blockday=(p->>'blockday')::int,weekdays=(p->>'weekdays')::boolean,rest=(p->>'rest')::boolean where singleton;
  end if;
  return (select to_jsonb(r) from panglima.rules r);
  elsif op='members' then
@@ -106,20 +107,28 @@ begin
  end if;
  if op='save' and not me.mentor then
  if p->>'side'='Rest' then
-   p:=p - 'capital' - 'balance' - 'pnl' - 'lot' - 'layers';
+   p:=p - 'capital' - 'balance' - 'pnl' - 'lot' - 'layers' - 'time' - 'rr';
  else
    if coalesce(p->>'capital','') !~ '^[0-9]{1,12}([.][0-9]{1,2})?$'
       or coalesce(p->>'balance','') !~ '^[0-9]{1,12}([.][0-9]{1,2})?$'
       or (p->>'capital')::numeric<=0
       or coalesce(p->>'lot','') !~ '^[0-9]{1,8}([.][0-9]{1,4})?$'
-      or (p->>'lot')::numeric<=0 then raise exception 'Invalid trade amounts';end if;
+      or (p->>'lot')::numeric<=0
+      or coalesce(p->>'rr','') !~ '^([0-9]{1,8}([.][0-9]*)?|[.][0-9]+)?$' then raise exception 'Invalid trade amounts';end if;
    p:=p || jsonb_build_object('pnl',(p->>'balance')::numeric-(p->>'capital')::numeric);
  end if;
  dt:=(p->>'day')::date;
  if dt>panglima.today() then raise exception 'Future date';end if;
  if exists(select from panglima.entry where owner=u and day=dt and (side='Rest' or p->>'side'='Rest') and id<>(p->>'key')::uuid) then raise exception 'No Trade conflict';end if;
- insert into panglima.entry(id,owner,day,symbol,side,lot,layers,pnl,note) values((p->>'key')::uuid,u,dt,upper(p->>'symbol'),p->>'side',(p->>'lot')::numeric,(p->>'layers')::int,(p->>'pnl')::numeric,p->>'note')
- on conflict(id) do update set day=excluded.day,symbol=excluded.symbol,side=excluded.side,lot=excluded.lot,layers=excluded.layers,pnl=excluded.pnl,note=excluded.note where panglima.entry.owner=u;
+ insert into panglima.entry(id,owner,day,"time",symbol,side,capital,balance,rr,lot,layers,pnl,note) values((p->>'key')::uuid,u,dt,nullif(p->>'time','')::time,upper(p->>'symbol'),p->>'side',(p->>'capital')::numeric,(p->>'balance')::numeric,nullif(p->>'rr','')::numeric,(p->>'lot')::numeric,(p->>'layers')::int,(p->>'pnl')::numeric,p->>'note')
+ on conflict(id) do update set day=excluded.day,"time"=excluded."time",symbol=excluded.symbol,side=excluded.side,capital=excluded.capital,balance=excluded.balance,rr=excluded.rr,lot=excluded.lot,layers=excluded.layers,pnl=excluded.pnl,note=excluded.note where panglima.entry.owner=u;
+ if not found then raise exception 'Not saved';end if;
+ return 'true';
+ elsif op='profile' and not me.mentor then
+ if length(p->>'broker')>120 or length(p->>'account')>40 then raise exception 'Invalid profile';end if;
+ update panglima.member set info=info||jsonb_strip_nulls(jsonb_build_object('name',nullif(trim(p->>'name'),''),'broker',nullif(trim(p->>'broker'),''),'account',nullif(trim(p->>'account'),''),
+ 'options',(select jsonb_object_agg(o.key,o.value) from jsonb_each(case when jsonb_typeof(p->'options')='object' then p->'options' else '{}' end) o
+ where o.key in ('Email Notifications','Performance Alerts','Weekly Report','Dark Mode') and jsonb_typeof(o.value)='boolean'))) where id=u;
  return 'true';
  elsif op='remove' and not me.mentor then
  delete from panglima.entry where owner=u and id=(p->>'key')::uuid returning to_jsonb(panglima.entry.*) into result;
@@ -128,7 +137,7 @@ begin
  dt:=coalesce((p->>'from')::date,'1900-01-01');
  select jsonb_build_object('total',count(*),'wins',count(*) filter(where pnl>0),'losses',count(*) filter(where pnl<0),'net',coalesce(sum(pnl),0),'volume',coalesce(sum(lot*layers),0))
  into result from panglima.entry where owner=u and day>=dt and side<>'Rest';
- return result||jsonb_build_object('rows',coalesce((select jsonb_agg(t) from (select * from panglima.entry where owner=u and day>=dt order by day desc,created desc,id limit case when p->>'full'='true' then null else 26 end offset n*25)t),'[]'),
+ return result||jsonb_build_object('rows',coalesce((select jsonb_agg(to_jsonb(t)||jsonb_build_object('time',to_char(t."time",'HH24:MI'))) from (select * from panglima.entry where owner=u and day>=dt order by day desc,created desc,id limit case when p->>'full'='true' then null else 26 end offset n*25)t),'[]'),
  'series',coalesce((select jsonb_agg(t) from (select day,sum(pnl) net from panglima.entry where owner=u and day>=dt and side<>'Rest' group by day order by day desc limit 90)t),'[]'));
  end if;
  raise exception 'Unknown action';

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.mjs && node shared-test.mjs && node push-test.mjs",
+    "test": "node test.mjs && node shared-test.mjs && node push-test.mjs && node production-test.mjs",
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit --jsx react --moduleResolution bundler --module esnext --target es2022 --skipLibCheck main.tsx vite-env.d.ts",

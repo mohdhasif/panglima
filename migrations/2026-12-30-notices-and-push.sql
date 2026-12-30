@@ -1,5 +1,7 @@
--- In-app notices and Web Push. Apply once to an existing panglima schema.
--- Replaces the whole api function with the version in schema.sql. The production
+-- SUPERSEDED, never applied. Production will use a new project built from schema.sql
+-- and production.sql. The api function below lacks later fixes: do not apply it.
+-- In-app notices and Web Push, for an existing panglima schema.
+-- Replaces the whole api function. The production
 -- function was older on 2026-12-30: this also brings its save and journal rules up to date.
 begin;
 alter table panglima.mail add column pushed timestamptz;

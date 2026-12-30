@@ -23,6 +23,7 @@ jobs:
       - run: npm run worker
         env:
           PANGLIMA_DATABASE_URL: ${{ secrets.PANGLIMA_DATABASE_URL }}
+          PANGLIMA_DATABASE_CA: ${{ secrets.PANGLIMA_DATABASE_CA }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
