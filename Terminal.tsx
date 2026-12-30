@@ -6,6 +6,7 @@ import {
   FileChartColumn,
   BookOpen,
   Settings,
+  LibraryBig,
   Coins,
   Trophy,
   TrendingUp,
@@ -37,6 +38,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import Contest from "./Contest";
+import Library from "./Library";
 const pages = [
   "Dashboard",
   "Analytics",
@@ -44,6 +46,7 @@ const pages = [
   "Trade Journal",
   "Settings",
   "Contest",
+  "Library",
 ];
 const icons = [
   ChartColumnIncreasing,
@@ -52,6 +55,7 @@ const icons = [
   BookOpen,
   Settings,
   Trophy,
+  LibraryBig,
 ];
 const monthNames = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const fmt = (v: number, d = 2) =>
@@ -1322,6 +1326,7 @@ export default function Terminal({
             </Panel>
           </>
         )}
+        {page === 6 && <Library api={api} />}
         {page === 5 && <Contest api={api} demo={!!demo} username={info.username} />}
         {page === 4 && (
           <>

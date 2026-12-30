@@ -40,6 +40,8 @@ export async function setup(path) {
       [student],
     );
   }
+  if (!(await db.query("select to_regclass('panglima.library_links') x")).rows[0].x)
+    await db.exec(readFileSync("library.sql","utf8"));
   return db;
 }
 export async function api(db, id, op, p = {}) {

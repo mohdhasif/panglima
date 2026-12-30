@@ -137,6 +137,20 @@ export function previewApi(
   if(op==="contest")return save(offlineContest(db,me,p,iso()));
   // The preview has no server, so the browser keeps the subscription itself.
   if (op === "subscribe" || op === "unsubscribe") return save(true);
+  if (op === "library") {
+    const links = db.library ??= {};
+    if (p.resource !== undefined || p.url !== undefined) {
+      const {resource, url} = p;
+      if (!me.mentor || !["telegram","ebook","video","zoom"].includes(resource)
+          || (resource !== "zoom" && links[resource])) throw Error("Not allowed");
+      if (resource === "zoom" && url === "") delete links.zoom;
+      else {
+        if (typeof url !== "string" || !/^https:\/\/[a-z0-9.-]+([/?#]\S*)?$/i.test(url) || url.length > 2048) throw Error("Invalid link");
+        links[resource] = url;
+      }
+    }
+    return save({...links});
+  }
   if (me.mentor) {
     if (op === "inbox") return db.mail;
     if (op === "members") {

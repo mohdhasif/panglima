@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import "./style.css";
 import Contest from "./Contest";
+import Library from "./Library";
+import { LibraryBig } from "lucide-react";
 import "./trade-summary.css";
 import "./notices.css";
 import Terminal from "./Terminal";
@@ -256,7 +258,7 @@ function App() {
         });
         if (live) D(feed);
       } else {
-        if(tab==="contest")return;
+        if(tab==="contest" || tab==="library")return;
         const res = await api(tab, { ...filter, page });
         if (live) D(res);
       }
@@ -542,6 +544,7 @@ function App() {
     ? [
         ["members", Users, "Students"],
         ["contest", Trophy, "Contest"],
+        ["library", LibraryBig, "Library"],
         ["rules", SlidersHorizontal, "Rules"],
         ...(demo ? [["inbox", Mail, "Simulated mail"]] : []),
       ]
@@ -682,6 +685,7 @@ function App() {
             </header>
             {alert}
             {tab==="contest" && <Contest api={api} manager demo={demo}/>}
+            {tab==="library" && <Library api={api} manager demo={demo}/>}
             {members && (
               <>
                 <div className="row">
