@@ -32,8 +32,11 @@ try {
   for (const resource of ["ebook", "telegram", "video"]) {
     await assert.rejects(call(student, { resource, url }));
     await call(admin, { resource, url });
-    await assert.rejects(call(admin, { resource, url: url + "2" }));
-    assert.equal((await call(student))[resource], url);
+    await call(admin, { resource, url: url + "2" });
+    assert.equal((await call(student))[resource], url + "2");
+    await assert.rejects(call(student, { resource, url: "" }));
+    await call(admin, { resource, url: "" });
+    assert.equal((await call(student))[resource], undefined);
   }
   const resource = "zoom";
   for (const v of [
@@ -77,7 +80,7 @@ try {
   await prod(a, { resource, url });
   assert.equal((await prod(b)).zoom, url);
   console.log(
-    "PASS Library permissions, fixed resources, Zoom, URL validation and isolation",
+    "PASS Library permissions, editable links, URL validation and isolation",
   );
 } catch (e) {
   console.error(e.message, e.where);

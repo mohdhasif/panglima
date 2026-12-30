@@ -56,3 +56,41 @@
   font-size: 13px;
   line-height: 1.45;
 }
+
+.popup.privacy {
+  max-width: 560px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  text-align: left;
+}
+
+.popup.privacy h3 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+
+.popup.privacy p {
+  margin: 0;
+  color: #d5d0da;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.privacy-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.password-form {
+  display: grid;
+  gap: 12px;
+  max-width: 360px;
+}
+
+.password-form p {
+  min-height: 1.4em;
+  margin: 0;
+  font-size: 13px;
+}

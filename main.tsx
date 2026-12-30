@@ -29,6 +29,7 @@ import "./trade-summary.css";
 import "./notices.css";
 import Terminal from "./Terminal";
 import { PushControl, inactiveText } from "./notices";
+import { PasswordForm, PrivacyNotice } from "./account";
 import "./terminal.css";
 import { previewApi } from "./preview";
 const preview =
@@ -262,7 +263,7 @@ function App() {
         });
         if (live) D(feed);
       } else {
-        if(tab==="contest" || tab==="library")return;
+        if (["contest", "library", "password"].includes(tab)) return;
         const res = await api(tab, { ...filter, page });
         if (live) D(res);
       }
@@ -329,6 +330,16 @@ function App() {
   const logout = async () => {
     if (db) await db.auth.signOut();
     session("");
+  };
+  // Signing in again proves the current password; the session stays the same.
+  const changePassword = async (current: string, next: string) => {
+    const check = await db!.auth.signInWithPassword({
+      email: me.email,
+      password: current,
+    });
+    if (check.error) throw check.error;
+    const { error } = await db!.auth.updateUser({ password: next });
+    if (error) throw error;
   };
   const alert = err && <p role="alert">{err}</p>;
   const signup = tab === "signup";
@@ -451,7 +462,9 @@ function App() {
               {signup && (
                 <label>
                   <input type="checkbox" required />
-                  {"I agree that my mentor can review my profile and journal."}
+                  {demo
+                    ? "I agree that my mentor can review my profile and journal."
+                    : "I have read the privacy notice and agree that my mentor can review my profile and journal."}
                 </label>
               )}
               <button className="primary" disabled={busy}>
@@ -464,6 +477,7 @@ function App() {
             </form>
           )}
           {alert}
+          {!demo && (signup || tab === "home") && <PrivacyNotice />}
           <footer>
             <button
               onClick={() =>
@@ -554,7 +568,9 @@ function App() {
         ["contest", Trophy, "Contest"],
         ["library", LibraryBig, "Library"],
         ["rules", SlidersHorizontal, "Rules"],
-        ...(demo ? [["inbox", Mail, "Simulated mail"]] : []),
+        demo
+          ? ["inbox", Mail, "Simulated mail"]
+          : ["password", ShieldCheck, "Security"],
       ]
     : [];
   const pager = (n: number) => (
@@ -639,6 +655,7 @@ function App() {
           key={who.id}
           cloud={cloud}
           live={!!db}
+          changePassword={changePassword}
           user={who}
           today={me.today}
           rows={data?.rows || []}
@@ -693,6 +710,13 @@ function App() {
             </header>
             {alert}
             {tab==="contest" && <Contest api={api} manager demo={demo}/>}
+            {tab === "password" && (
+              <section>
+                <h2>{"Change password"}</h2>
+                <PasswordForm change={changePassword} />
+                <PrivacyNotice />
+              </section>
+            )}
             {tab==="library" && <Library api={api} manager demo={demo}/>}
             {members && (
               <>

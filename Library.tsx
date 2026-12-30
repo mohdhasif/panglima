@@ -6,7 +6,6 @@ import {
   Video,
   LibraryBig,
   ArrowUpRight,
-  LockKeyhole,
   RefreshCw,
   Link2,
 } from "lucide-react";
@@ -92,13 +91,13 @@ export default function Library({
       fail("");
       if (p) {
         edit("");
-        say(p.url ? "Link saved." : "Zoom link removed.");
+        say(p.url ? "Link saved." : "Link removed.");
       }
     } catch {
       if (!p) setLinks(null);
       fail(
         p
-          ? "Could not save. Refresh to check whether the link has already been set."
+          ? "Could not save. Check the link and try again."
           : "Library unavailable. Refresh to try again.",
       );
     } finally {
@@ -119,20 +118,10 @@ export default function Library({
       window.removeEventListener("focus", update);
     };
   }, []);
-  function save(id: string, title: string) {
+  function save(id: string) {
     const url = safeLink(draft);
     if (!url)
       return fail("Enter a valid HTTPS link without a username or password.");
-    if (
-      id !== "zoom" &&
-      !confirm(
-        "Save this permanent " +
-          title +
-          " link? You cannot change it here after saving.\n\n" +
-          url,
-      )
-    )
-      return;
     sync({ resource: id, url });
   }
   return (
@@ -145,7 +134,7 @@ export default function Library({
           </h2>
           <p>
             {manager
-              ? "Set each resource link once. You can update or remove the Zoom link anytime."
+              ? "Add, update or remove links anytime. Students see changes within 30 seconds."
               : "Study resources and live sessions from your mentor."}
           </p>
           {manager && demo && (
@@ -171,28 +160,12 @@ export default function Library({
         <div className="lib-grid">
           {resources.map(({ id, title, icon: Icon, description, action }) => {
             const href = safeLink(links[id] || "");
-            const fixed = id !== "zoom";
-            const locked = fixed && !!links[id];
             return (
               <div key={id} className="lib-box" data-library={id}>
                 <div className="lib-row">
                   <div className="lib-icon">
                     <Icon size={23} />
                   </div>
-                  {manager && (
-                    <small>
-                      {locked ? (
-                        <>
-                          <LockKeyhole size={12} />
-                          Fixed
-                        </>
-                      ) : fixed ? (
-                        "Set once"
-                      ) : (
-                        "Editable"
-                      )}
-                    </small>
-                  )}
                 </div>
                 <h3>{title}</h3>
                 <p>{description}</p>
@@ -205,7 +178,7 @@ export default function Library({
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      save(id, title);
+                      save(id);
                     }}
                   >
                     <label>
@@ -252,7 +225,7 @@ export default function Library({
                     ) : (
                       !manager && <small>Coming soon</small>
                     )}
-                    {manager && !locked && (
+                    {manager && (
                       <button
                         type="button"
                         disabled={busy || !!editing}
@@ -267,12 +240,12 @@ export default function Library({
                         {href ? "Edit link" : "Add link"}
                       </button>
                     )}
-                    {manager && !fixed && href && (
+                    {manager && href && (
                       <button
                         type="button"
                         disabled={busy || !!editing}
                         onClick={() =>
-                          confirm("Remove the Zoom link for students?") &&
+                          confirm("Remove the " + title + " link for students?") &&
                           sync({ resource: id, url: "" })
                         }
                       >

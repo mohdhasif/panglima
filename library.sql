@@ -21,14 +21,11 @@ declare k text:=p->>'resource'; link text:=trim(p->>'url');
 begin
  if p ? 'resource' or p ? 'url' then
    if manager is not true or k is null or link is null then raise exception 'Invalid update';end if;
-   if k='zoom' and link='' then
+   if link='' then
      delete from panglima.library_links where scope=ws_key and resource=k;
-   elsif k='zoom' then
+   else
      insert into panglima.library_links(scope,resource,url) values(ws_key,k,link)
      on conflict(scope,resource) do update set url=excluded.url;
-   else
-     -- A unique key makes the first save permanent even with two concurrent admins.
-     insert into panglima.library_links(scope,resource,url) values(ws_key,k,link);
    end if;
  end if;
  return (select coalesce(jsonb_object_agg(resource,url),'{}'::jsonb) from panglima.library_links where scope=ws_key);

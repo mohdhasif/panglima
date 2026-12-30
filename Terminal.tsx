@@ -1,5 +1,6 @@
 import React, { useState as S, useEffect as E } from "react";
 import { PushControl, alertsOf } from "./notices";
+import { PasswordForm, PrivacyNotice } from "./account";
 import {
   ChartNoAxesCombined,
   ChartColumnIncreasing,
@@ -414,6 +415,7 @@ export default function Terminal({
   user,
   cloud,
   live,
+  changePassword,
   today,
   rows,
   demo,
@@ -477,6 +479,7 @@ export default function Terminal({
     ],
     reports = ["Monthly Report", "Weekly Report", "Custom Range"],
     prefs = ["Profile", "Trading Account", "Notifications", "Appearance"];
+  if (live && !admin) prefs.push("Security");
   const frame =
     page === 2 ? report.split(" ")[0] : page === 3 ? "Monthly" : period;
   const start =
@@ -1340,7 +1343,20 @@ export default function Terminal({
                 }}
               />
             </div>
-            <form onSubmit={saveOptions} className="pl-settings">
+            {pref === "Security" && (
+              <div className="pl-settings">
+                <div className="pl-two">
+                  <Panel title="Change password">
+                    <PasswordForm change={changePassword} />
+                  </Panel>
+                  <Panel title="Your data">
+                    <p>How Pang Lima collects, uses and shares your data.</p>
+                    <PrivacyNotice />
+                  </Panel>
+                </div>
+              </div>
+            )}
+            <form onSubmit={saveOptions} className="pl-settings" hidden={pref === "Security"}>
               <div className="pl-two">
                 {pref === "Profile" && (
                   <>

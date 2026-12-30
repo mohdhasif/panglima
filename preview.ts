@@ -141,9 +141,8 @@ export function previewApi(
     const links = db.library ??= {};
     if (p.resource !== undefined || p.url !== undefined) {
       const {resource, url} = p;
-      if (!me.mentor || !["telegram","ebook","video","zoom"].includes(resource)
-          || (resource !== "zoom" && links[resource])) throw Error("Not allowed");
-      if (resource === "zoom" && url === "") delete links.zoom;
+      if (!me.mentor || !["telegram","ebook","video","zoom"].includes(resource)) throw Error("Not allowed");
+      if (url === "") delete links[resource];
       else {
         if (typeof url !== "string" || !/^https:\/\/[a-z0-9.-]+([/?#]\S*)?$/i.test(url) || url.length > 2048) throw Error("Invalid link");
         links[resource] = url;
