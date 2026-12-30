@@ -28,7 +28,7 @@ import { LibraryBig } from "lucide-react";
 import "./trade-summary.css";
 import "./notices.css";
 import Terminal from "./Terminal";
-import { PushControl, inactiveText } from "./notices";
+import { PushControl, inactiveText, clearPush } from "./notices";
 import { PasswordForm, PrivacyNotice } from "./account";
 import "./terminal.css";
 import { previewApi } from "./preview";
@@ -195,8 +195,14 @@ function App() {
     }
   }
   async function api(op: string, p: any = {}) {
+    const deviceOp = ["subscribe","unsubscribe","status","test"].includes(op);
+    if (deviceOp && db) {
+      const {data,error}=await db.rpc("pang_push_device",{action:op,device:p});
+      if(error) throw error;
+      return data;
+    }
     if (cloud) {
-      const r = await fetch("/api/journal", {
+      const r = await fetch(deviceOp ? "/api/push" : "/api/journal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ op, id, p }),
@@ -328,7 +334,7 @@ function App() {
     </div>
   );
   const logout = async () => {
-    if (db) await db.auth.signOut();
+    if (db) { await clearPush(api); await db.auth.signOut(); }
     session("");
   };
   // Signing in again proves the current password; the session stays the same.

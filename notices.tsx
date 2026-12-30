@@ -40,15 +40,31 @@ const current = async () =>
 const bytes = (s: string) =>
   Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
+export async function clearPush(api:any) {
+  if(!supported())return;
+  try{
+    const sub=await current();
+    if(sub){
+      try{await api("unsubscribe",{endpoint:sub.endpoint})}
+      finally{await sub.unsubscribe()}
+    }
+  }catch{}
+}
 export function PushControl({ api, cloud }: any) {
   const [on, setOn] = S(false),
     [busy, setBusy] = S(false),
     [note, tell] = S("");
   E(() => {
-    if (key && !cloud && supported())
-      current().then((s) => setOn(!!s && Notification.permission === "granted"));
+    if(!key || !supported())return;
+    let mounted=true;
+    current().then(async sub=>{
+      if(!sub || Notification.permission!=="granted")return;
+      const registered=import.meta.env.DEV || await api("status",{endpoint:sub.endpoint});
+      if(mounted)setOn(registered===true);
+    }).catch(()=>{});
+    return ()=>{mounted=false};
   }, []);
-  if (!key || cloud) return null;
+  if (!key) return null;
   if (!supported())
     return (
       <p className="push-note">
@@ -73,8 +89,10 @@ export function PushControl({ api, cloud }: any) {
     }
     await navigator.serviceWorker.register("/sw.js");
     const reg = await navigator.serviceWorker.ready;
-    const sub =
-      (await reg.pushManager.getSubscription()) ||
+    const previous=await reg.pushManager.getSubscription();
+    const priorKey=previous?.options.applicationServerKey;
+    if(previous && (!priorKey || String(new Uint8Array(priorKey))!==String(bytes(key)))) await previous.unsubscribe();
+    const sub = (await reg.pushManager.getSubscription()) ||
       (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }));
     const { endpoint, keys } = sub.toJSON();
     await api("subscribe", { endpoint, keys });
@@ -92,6 +110,13 @@ export function PushControl({ api, cloud }: any) {
   });
   // Development only: the local server sends a real push after ten seconds.
   const test = act(async () => {
+    if(!import.meta.env.DEV){
+      const sub=await current();
+      if(!sub){setOn(false);return}
+      const queued=await api("test",{endpoint:sub.endpoint});
+      tell(queued ? "Test queued for this device. Allow up to two minutes." : "Please wait one minute before testing again.");
+      return;
+    }
     const r = await fetch("/_push", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -105,11 +130,12 @@ export function PushControl({ api, cloud }: any) {
       <button type="button" disabled={busy} onClick={on ? disable : enable}>
         {on ? "Turn off notifications" : "Allow notifications"}
       </button>
-      {import.meta.env.DEV && on && (
+      {on && (
         <button type="button" disabled={busy} onClick={test}>
-          Send test (10 s)
+          {import.meta.env.DEV ? "Send test (10 s)" : "Send test notification"}
         </button>
       )}
+      {cloud && <p className="push-note">Demo alerts expire with this session.</p>}
       {note && <p className="push-note" role="status">{note}</p>}
     </div>
   );

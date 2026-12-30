@@ -12,3 +12,5 @@ dist-preview/
 dist-app/
 .vercel/
 .wrangler/
+
+!.env.preview
