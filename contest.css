@@ -316,7 +316,11 @@
   min-width: 92px;
 }
 .arena .a-poster {
-  width: 100%;
+  box-sizing: border-box;
+  width: min(100%, 680px);
+  aspect-ratio: 1;
+  justify-self: center;
+  margin-inline: auto;
   background: #10090b;
   border-radius: 14px;
   overflow: hidden;
@@ -328,13 +332,26 @@
   padding: 0;
   border: 0;
   width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  background: #10090b;
   cursor: zoom-in;
+  overflow: hidden;
+  isolation: isolate;
+}
+.arena .a-poster .a-fill {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  filter: blur(22px) brightness(.45);
+  z-index: -1;
 }
 .arena .a-poster img {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 540px;
+  height: 100%;
   object-fit: contain;
   border-radius: 0;
 }

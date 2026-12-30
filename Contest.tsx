@@ -73,6 +73,7 @@ function Poster({ src }: { src: string }) {
         aria-label="Open full contest poster"
         onClick={() => dialog.current?.showModal()}
       >
+        <img className="a-fill" src={src} alt="" aria-hidden="true" />
         <img src={src} alt="Contest poster" />
         <span>View full poster ↗</span>
       </button>
@@ -383,7 +384,7 @@ export default function Contest({
               />
             </label>
             <label>
-              Contest poster (optional, up to 5 MB)
+              Contest poster (1:1 recommended, optional, up to 5 MB)
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
