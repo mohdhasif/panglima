@@ -35,19 +35,20 @@ import {
   Clock3,
   ArrowUpRight,
 } from "lucide-react";
+import Contest from "./Contest";
 const pages = [
   "Dashboard",
   "Analytics",
   "Reports",
   "Trade Journal",
-  "Settings",
+  "Settings","Contest",
 ];
 const icons = [
   ChartColumnIncreasing,
   ChartNoAxesCombined,
   FileChartColumn,
   BookOpen,
-  Settings,
+  Settings,Trophy,
 ];
 const monthNames = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const fmt = (v: number, d = 2) =>
@@ -1288,6 +1289,7 @@ export default function Terminal({
             </Panel>
           </>
         )}
+        {page===5 && <Contest api={api} demo={!!demo}/>}
         {page === 4 && (
           <>
             <div className="pl-tools line">

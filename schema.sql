@@ -62,6 +62,7 @@ begin
  if not found then raise exception 'Unauthorized';end if;
  if op='me' then return to_jsonb(me)||jsonb_build_object('today',panglima.today(),'restActive',(select rest from panglima.rules)); end if;
  if me.status<>'active' then raise exception 'No access';end if;
+ if op='contest' then return panglima.contests('production',me.mentor,p);end if;
  u:=me.id;
  if me.mentor then
  if op='rules' then

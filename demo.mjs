@@ -6,7 +6,7 @@ export async function setup(path) {
   const db = new PGlite(path);
   if (!(await db.query("select to_regclass('panglima.member') x")).rows[0].x) {
     await db.exec("create role authenticated;create role anon;create role service_role;");
-    await db.exec(readFileSync("schema.sql", "utf8"));
+    await db.exec(readFileSync("schema.sql", "utf8")); await db.exec(readFileSync("contest.sql","utf8"));
     for (const [id, name, username] of [
       [admin, "Mentor", "mentor"],
       [student, "Amir Hakimi", "amir"],

@@ -1,4 +1,5 @@
 // Isolated sample mode. No server requests, passwords or real mail.
+import {offlineContest} from "./contest-preview";
 import { examples } from "./examples";
 const key = "panglima.preview.v2";
 const iso = (n = 0) =>
@@ -105,6 +106,7 @@ export function previewApi(
     return save(true);
   }
   if (me.status !== "active") throw Error("inactive");
+  if(op==="contest")return save(offlineContest(db,me,p,iso()));
   if (me.mentor) {
     if (op === "inbox") return db.mail;
     if (op === "members") {

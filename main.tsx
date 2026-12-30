@@ -4,7 +4,7 @@ import {
   LayoutDashboard,
   BookOpen,
   Users,
-  SlidersHorizontal,
+  Trophy, SlidersHorizontal,
   Mail,
   LogOut,
   Plus,
@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import "./style.css";
+import Contest from "./Contest";
 import "./trade-summary.css";
 import Terminal from "./Terminal";
 import "./terminal.css";
@@ -248,6 +249,7 @@ function App() {
         });
         if (live) D(feed);
       } else {
+        if(tab==="contest")return;
         const res = await api(tab, { ...filter, page });
         if (live) D(res);
       }
@@ -527,6 +529,7 @@ function App() {
   const nav: any[] = mentor
     ? [
         ["members", Users, "Students"],
+        ["contest", Trophy, "Contest"],
         ["rules", SlidersHorizontal, "Rules"],
         ...(demo ? [["inbox", Mail, "Simulated mail"]] : []),
       ]
@@ -626,6 +629,7 @@ function App() {
               </div>
             </header>
             {alert}
+            {tab==="contest" && <Contest api={api} manager demo={demo}/>}
             {members && (
               <>
                 <div className="row">
