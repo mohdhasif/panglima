@@ -484,6 +484,22 @@ export default function Terminal({
     (a, b) =>
       b.day.localeCompare(a.day) || (b.time || "").localeCompare(a.time || ""),
   );
+  // Compute in cents over the full history before filtering or paging.
+  const ledger = new Map<string, number>();
+  if (
+    page === 3 &&
+    info.capital != null &&
+    info.capital !== "" &&
+    Number.isFinite(Number(info.capital))
+  ) {
+    let cents = Math.round(Number(info.capital) * 100);
+    for (let index = sorted.length - 1; index >= 0; index--) {
+      const row = sorted[index];
+      if (row.side === "Rest") continue;
+      ledger.set(row.id, cents);
+      cents += Math.round(Number(row.pnl ?? 0) * 100);
+    }
+  }
   const all = sorted.filter((r) => r.side !== "Rest");
   const entries = sorted.filter((r) => r.day >= start && r.day <= end);
   const trades = entries.filter((r) => r.side !== "Rest"),
@@ -1163,8 +1179,9 @@ export default function Terminal({
                         "Date & Time",
                         "Symbol",
                         "Type",
-                        "Entry",
-                        "Exit",
+                        "Capital",
+                        "Lot Size",
+                        "Balance",
                         "P&L",
                         "Result",
                         "Notes",
@@ -1185,8 +1202,27 @@ export default function Terminal({
                         </td>
                         <td>{e.symbol || "—"}</td>
                         <td>{e.side === "Rest" ? "No Trade" : e.side}</td>
-                        <td>{dec(e.entry)}</td>
-                        <td>{dec(e.exit)}</td>
+                        <td title={"Before trade (" + currency + ")"}>
+                          {ledger.has(e.id)
+                            ? fmt(ledger.get(e.id)! / 100)
+                            : "—"}
+                        </td>
+                        <td>
+                          {e.side === "Rest" || e.lot == null
+                            ? "—"
+                            : Number(e.lot).toLocaleString("en-US", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 4,
+                              })}
+                        </td>
+                        <td title={"After trade (" + currency + ")"}>
+                          {ledger.has(e.id) && e.pnl != null
+                            ? fmt(
+                                (ledger.get(e.id)! + Math.round(e.pnl * 100)) /
+                                  100,
+                              )
+                            : "—"}
+                        </td>
                         <td className={tone(e.pnl)}>
                           {e.pnl == null ? "—" : money(e.pnl)}
                         </td>
