@@ -1306,7 +1306,7 @@ export default function Terminal({
             </Panel>
           </>
         )}
-        {page === 5 && <Contest api={api} demo={!!demo} />}
+        {page === 5 && <Contest api={api} demo={!!demo} username={info.username} />}
         {page === 4 && (
           <>
             <div className="pl-tools line">

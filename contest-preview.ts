@@ -54,8 +54,22 @@ export function offlineContest(db: any, me: any, p: any, today: string) {
           created: new Date().toISOString(),
         }),
       );
+  if (p.action === "poster")
+    return { picture: contests.find((c: any) => c.id === p.id)?.picture };
   if (p.action && p.action !== "list") {
     if (!me.mentor) throw Error();
+    if (p.action === "upload") {
+      if (!p.offset) db.posterUpload = { token: p.token, content: "" };
+      const u = db.posterUpload;
+      if (
+        u.token !== p.token ||
+        u.content.length !== p.offset ||
+        p.offset + p.chunk.length > 128000
+      )
+        throw Error();
+      u.content += p.chunk;
+      return { uploaded: true };
+    }
     const i = contests.findIndex((c: any) => c.id === p.id),
       c = contests[i];
     if (p.action !== "create" && (!c || c.winner)) throw Error();
@@ -63,11 +77,19 @@ export function offlineContest(db: any, me: any, p: any, today: string) {
       const b = board(c);
       if (!b.length || c.ends >= today) throw Error();
       c.board = b;
-      c.winner =
-        b[
-          c.category === "Lucky draw" ? Math.floor(Math.random() * b.length) : 0
-        ];
-      notify("contest_won", c.winner.handle);
+      const pool = b.slice();
+      c.winners = [];
+      while (pool.length && c.winners.length < (c.prizes?.length ?? 1)) {
+        const [winner] = pool.splice(
+          c.category === "Lucky draw"
+            ? Math.floor(Math.random() * pool.length)
+            : 0,
+          1,
+        );
+        c.winners.push(winner);
+        notify("contest_won", winner.handle);
+      }
+      c.winner = c.winners[0];
     } else if (p.action === "delete") contests.splice(i, 1);
     else {
       if (
@@ -79,6 +101,12 @@ export function offlineContest(db: any, me: any, p: any, today: string) {
         throw Error();
       const { title, category, starts, ends, prize, rules, picture, minimum } =
         p;
+      if (
+        p.upload &&
+        (db.posterUpload?.token !== p.upload ||
+          db.posterUpload.content.length !== p.bytes)
+      )
+        throw Error();
       const data = {
         title,
         category,
@@ -86,10 +114,16 @@ export function offlineContest(db: any, me: any, p: any, today: string) {
         ends,
         prize,
         rules,
-        picture,
+        prizes: p.prizes ?? [prize],
+        picture: p.keepPoster
+          ? c.picture
+          : p.upload
+            ? db.posterUpload.content
+            : picture,
         minimum,
         id: c?.id ?? crypto.randomUUID(),
       };
+      if (p.upload) delete db.posterUpload;
       if (c) contests[i] = data;
       else {
         if (contests.filter((x: any) => !x.winner).length >= 10) throw Error();

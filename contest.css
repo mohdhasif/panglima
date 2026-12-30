@@ -196,3 +196,218 @@
     white-space: normal;
   }
 }
+
+.arena .a-inputs {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.arena .a-awards {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #aa834c54;
+  background: #b8874308;
+}
+.arena .a-award {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.arena .a-award label {
+  margin: 0;
+  color: inherit;
+  font-weight: bold;
+}
+.arena .a-award button {
+  font-size: 20px;
+  color: inherit;
+  padding: 8px;
+}
+.arena .a-overview,
+.arena .a-tier {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.arena .a-overview {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.arena .a-overview h3 {
+  margin: 0 0 5px;
+  font-size: 19px;
+}
+.arena .a-overview svg {
+  margin: 0;
+}
+.arena .a-overview span,
+.arena .a-standing p {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.arena .a-mine {
+  padding: 8px 15px;
+  background: #f0b04410;
+  border: 1px solid #bc924262;
+  border-radius: 9px;
+  text-align: center;
+  min-width: 76px;
+}
+.arena .a-mine b {
+  display: block;
+  font:
+    bold 20px Georgia,
+    serif;
+}
+.arena .a-tier {
+  border-top: 1px solid #9e705036;
+  padding: 12px 0;
+  line-height: 1.45;
+}
+.arena .a-tier strong,
+.arena .a-tier span {
+  display: block;
+}
+.arena .a-rank {
+  display: inline-block;
+  min-width: 34px;
+  border-radius: 7px;
+  padding: 4px;
+  text-align: center;
+  background: #9b94941a;
+  font-size: 13px;
+}
+.arena .a-rank1 {
+  background: #ffda8c;
+  color: #4d2909;
+}
+.arena .a-rank2 {
+  background: #d5dae2;
+  color: #333341;
+}
+.arena .a-rank3 {
+  background: #df996c;
+  color: #3d1907;
+}
+.arena .a-self td {
+  background: #d9922115;
+  border-color: #c2924455;
+}
+.arena .a-self td:first-child {
+  box-shadow: inset 3px 0 #f6c474;
+}
+.arena .a-self small {
+  font-size: 11px;
+  padding: 3px 6px;
+  background: #74212c;
+  color: white;
+  margin-left: 5px;
+  border-radius: 5px;
+}
+.arena .a-standing .scroll {
+  max-height: 470px;
+}
+.arena .a-standing td:last-child {
+  white-space: normal;
+  min-width: 92px;
+}
+.arena .a-poster {
+  width: 100%;
+  background: #10090b;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #a4674640;
+}
+.arena .a-poster > button {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  cursor: zoom-in;
+}
+.arena .a-poster img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 540px;
+  object-fit: contain;
+  border-radius: 0;
+}
+.arena .a-poster span,
+.arena .a-poster dialog button {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: #10090be8;
+  border: 1px solid #edc36f88;
+  color: white;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.arena .a-poster dialog {
+  margin: auto;
+  background: #110b0d;
+  border: none;
+  padding: 0;
+  width: 96vw;
+  max-width: 96vw;
+  max-height: 96dvh;
+  overflow: auto;
+}
+.arena .a-poster dialog::backdrop {
+  background: #050304ee;
+}
+.arena .a-poster dialog img {
+  max-height: none;
+  margin: auto;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+.arena .a-poster dialog button {
+  position: fixed;
+  top: 20px;
+  bottom: auto;
+  right: 24px;
+  z-index: 1;
+}
+.arena .a-inputs > .a-tools {
+  margin-top: 16px;
+}
+@media (max-width: 560px) {
+  .arena .a-mine {
+    padding: 6px;
+  }
+  .arena .a-standing {
+    padding: 12px;
+  }
+  .arena .a-standing th,
+  .arena .a-standing td {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .arena .a-overview h3 {
+    font-size: 16px;
+  }
+  .arena .a-standing table {
+    min-width: 100%;
+  }
+  .arena .a-standing td:last-child {
+    min-width: 62px;
+  }
+  .arena .a-rank {
+    min-width: 25px;
+  }
+  .arena .a-awards {
+    padding: 10px;
+  }
+  .arena .a-award {
+    gap: 6px;
+  }
+}

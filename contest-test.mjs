@@ -66,6 +66,75 @@ try {
   assert.ok(win.handle);
   await assert.rejects(call(admin, { action: "finish", id }));
   assert.deepEqual((await call(student)).items[0].winner, win);
+  // Old single-winner results still open after the upgrade.
+  await db.query(
+    "update panglima.contest set prizes=null,result=result-'winners' where id=$1",
+    [id],
+  );
+  const legacy = (await call(student)).items[0];
+  assert.deepEqual(legacy.prizes, ["Medal"]);
+  assert.deepEqual(legacy.winners, [win]);
+  await db.query(
+    "update panglima.demo_person set status='active' where sid=$1 and not mentor",
+    ["a".repeat(64)],
+  );
+  // Use fixed dates so all seven sample students qualify regardless of today's date.
+  await db.query(
+    `insert into panglima.demo_trade(sid,id,owner,day,side,symbol,lot,layers,pnl,note)
+     select sid,'fixture-'||id,id,'2026-12-28','Buy','XAUUSD',0.01,1,1,'Fixture'
+     from panglima.demo_person where sid=$1 and not mentor`,
+    ["a".repeat(64)],
+  );
+  const prizes = ["Bike", "Phone", "Tablet", "Cash", "Voucher"];
+  const multi = {
+    ...form,
+    minimum: 1,
+    starts: "2026-01-01",
+    ends: "2026-12-29",
+    prizes,
+  };
+  await assert.rejects(call(admin, { ...multi, prizes: [" "] }));
+  const token = crypto.randomUUID();
+  const picture = "data:image/jpeg;base64," + "A".repeat(9400);
+  for (const offset of [0, 8000]) {
+    const part = {
+      action: "upload",
+      token,
+      offset,
+      chunk: picture.slice(offset, offset + 8000),
+    };
+    await assert.rejects(call(student, part));
+    await call(admin, part);
+  }
+  const item = (
+    await call(admin, { ...multi, upload: token, bytes: picture.length })
+  ).items[0];
+  assert.equal(
+    (await call(student, { action: "poster", id: item.id })).picture,
+    picture,
+  );
+  assert.equal(
+    await call(student, { action: "poster", id: item.id }, "contest", "b"),
+    null,
+  );
+  const finished = (
+    await call(admin, { action: "finish", id: item.id })
+  ).items.find((x) => x.id === item.id);
+  assert.ok(finished.board.length >= 5);
+  assert.equal(finished.winners.length, 5);
+  assert.deepEqual(finished.winners, finished.board.slice(0, 5));
+  assert.deepEqual(finished.prizes, prizes);
+  const draw = (await call(admin, { ...multi, category: "Lucky draw" }))
+    .items[0];
+  const locked = (
+    await call(admin, { action: "finish", id: draw.id })
+  ).items.find((x) => x.id === draw.id);
+  assert.equal(
+    new Set(locked.winners.map((x) => x.handle)).size,
+    Math.min(5, draw.board.length),
+  );
+  assert.ok(locked.winners.every((x) => !x.person));
+  await assert.rejects(call(admin, { action: "finish", id: draw.id }));
   // Production uses a separate project without demo workspace foreign keys.
   await db.exec(
     "alter table panglima.contest drop constraint contest_workspace",

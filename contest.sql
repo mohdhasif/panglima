@@ -29,18 +29,56 @@ create index contest_scope on panglima.contest(scope,created desc);
 alter table panglima.contest enable row level security;
 revoke all on panglima.contest from public,anon,authenticated,service_role;
 
-create function panglima.contests(ws_key text,manager boolean,p jsonb) returns jsonb language plpgsql security invoker set search_path='' as $$
+-- Ranked prizes upgrade. On existing installations run only from this marker onwards.
+alter table panglima.contest add column if not exists prizes jsonb;
+alter table panglima.contest drop constraint if exists contest_picture_check;
+alter table panglima.contest add constraint contest_picture_check
+ check(picture='' or (length(picture)<=128000 and picture ~ '^data:image/jpeg;base64,[a-zA-Z0-9+/=]+$'));
+create table if not exists panglima.contest_upload(
+ scope text primary key, token uuid not null, content text not null check(length(content)<=128000),
+ updated timestamptz not null default now()
+);
+alter table panglima.contest_upload enable row level security;
+revoke all on panglima.contest_upload from public,anon,authenticated,service_role;
+
+create or replace function panglima.contests(ws_key text,manager boolean,p jsonb) returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
  c panglima.contest; action text:=coalesce(p->>'action','list'); d date:=panglima.today();
- cid uuid; board jsonb; winner jsonb; output jsonb:='[]'; ev text; mid text;
+ cid uuid; board jsonb; output jsonb:='[]'; ev text; awards jsonb; chosen jsonb; recipients text[]; poster text;
 begin
+ if action='poster' then
+   return (select jsonb_build_object('picture',picture) from panglima.contest where scope=ws_key and id=(p->>'id')::uuid);
+ end if;
  if action<>'list' then
   if not manager then raise exception 'Mentor required';end if;
   perform pg_advisory_xact_lock(hashtext('panglima.contest.'||ws_key));
+  if action='upload' then
+   if coalesce(length(p->>'chunk'),0) not between 1 and 8000 then raise exception 'Invalid chunk';end if;
+   if (p->>'offset')::int=0 then
+    delete from panglima.contest_upload where scope=ws_key or updated<now()-interval '1 hour';
+    insert into panglima.contest_upload(scope,token,content) values(ws_key,(p->>'token')::uuid,p->>'chunk');
+   else
+    update panglima.contest_upload set content=content||(p->>'chunk'),updated=now()
+     where scope=ws_key and token=(p->>'token')::uuid and length(content)=(p->>'offset')::int;
+    if not found then raise exception 'Restart upload';end if;
+   end if;
+   return jsonb_build_object('uploaded',true);
+  end if;
+  if action in ('create','edit') then
+   awards:=coalesce(p->'prizes',jsonb_build_array(p->>'prize'));
+   if jsonb_array_length(awards) not between 1 and 20 or exists(
+     select from jsonb_array_elements(awards) v where jsonb_typeof(v)<>'string' or length(trim(v#>>'{}')) not between 1 and 90
+   ) then raise exception 'Invalid prizes';end if;
+   poster:=coalesce(p->>'picture','');
+   if p?'upload' then
+    delete from panglima.contest_upload where scope=ws_key and token=(p->>'upload')::uuid and length(content)=(p->>'bytes')::int returning content into poster;
+    if not found then raise exception 'Missing poster';end if;
+   end if;
+  end if;
   if action='create' then
    if (select count(*) from panglima.contest where scope=ws_key and result is null)>=10 then raise exception 'Limit reached';end if;
-   insert into panglima.contest(scope,title,category,prize,rules,picture,starts,ends,minimum)
-   values(ws_key,trim(p->>'title'),p->>'category',trim(p->>'prize'),trim(p->>'rules'),coalesce(p->>'picture',''),(p->>'starts')::date,(p->>'ends')::date,(p->>'minimum')::int) returning id into cid;
+   insert into panglima.contest(scope,title,category,prize,prizes,rules,picture,starts,ends,minimum)
+   values(ws_key,trim(p->>'title'),p->>'category',trim(awards->>0),awards,trim(p->>'rules'),poster,(p->>'starts')::date,(p->>'ends')::date,(p->>'minimum')::int) returning id into cid;
    ev:='contest_open';
   else
    cid:=(p->>'id')::uuid;
@@ -48,11 +86,12 @@ begin
    if not found then raise exception 'Contest unavailable';end if;
    if action='delete' then delete from panglima.contest where id=cid;
    elsif action='edit' then
-    update panglima.contest set title=trim(p->>'title'),category=p->>'category',prize=trim(p->>'prize'),rules=trim(p->>'rules'),picture=coalesce(p->>'picture',''),starts=(p->>'starts')::date,ends=(p->>'ends')::date,minimum=(p->>'minimum')::int where id=cid;
+    update panglima.contest set title=trim(p->>'title'),category=p->>'category',prize=trim(awards->>0),prizes=awards,rules=trim(p->>'rules'),picture=case when p->>'keepPoster'='true' then c.picture else poster end,starts=(p->>'starts')::date,ends=(p->>'ends')::date,minimum=(p->>'minimum')::int where id=cid;
    elsif action<>'finish' or d<=c.ends then raise exception 'Invalid action';end if;
   end if;
  end if;
  for c in select * from panglima.contest where scope=ws_key order by (result is not null),created desc limit 40 loop
+  awards:=coalesce(c.prizes,jsonb_build_array(c.prize));
   if c.result is null then
    with stats as (
     select person,handle,count(*) as trades,
@@ -69,20 +108,26 @@ begin
    select coalesce(jsonb_agg(to_jsonb(s) order by score desc,trades desc,lower(handle),person),'[]') into board from stats s;
    if action='finish' and c.id=cid then
     if jsonb_array_length(board)=0 then raise exception 'No eligible student';end if;
-    winner:=board->(case when c.category='Lucky draw' then floor(random()*jsonb_array_length(board))::int else 0 end);
-    mid:=winner->>'person';
-    c.result:=jsonb_build_object('winner',winner-'person','board',(select jsonb_agg(x-'person') from jsonb_array_elements(board)x),'date',d);
+    -- Sample once without replacement, or take the highest ranked entries.
+    select jsonb_agg(v-'person' order by position),array_agg(v->>'person' order by position)
+    into chosen,recipients from (
+      select v,row_number() over(order by case when c.category='Lucky draw' then random() else ord::double precision end) as position
+      from jsonb_array_elements(board) with ordinality as rows(v,ord)
+    ) ranked where position<=jsonb_array_length(awards);
+    c.result:=jsonb_build_object('winner',chosen->0,'winners',chosen,'board',(select jsonb_agg(x-'person' order by i) from jsonb_array_elements(board) with ordinality t(x,i)),'date',d);
     update panglima.contest set result=c.result where id=cid;
     ev:='contest_won';
    end if;
    board:=coalesce((select jsonb_agg(x-'person') from jsonb_array_elements(board)x),'[]');
   else board:=c.result->'board';end if;
-  output:=output||jsonb_build_array((to_jsonb(c)-'scope'-'result')||jsonb_build_object('winner',c.result->'winner','board',board));
+  output:=output||jsonb_build_array((to_jsonb(c)-'scope'-'result'-'picture')||jsonb_build_object('winner',c.result->'winner','board',board,
+  'prizes',awards,'winners',coalesce(c.result->'winners',case when c.result is null then '[]'::jsonb else jsonb_build_array(c.result->'winner') end),
+  'posterKey',case when c.picture<>'' then md5(c.picture) end));
  end loop;
  if ev is not null then if ws_key='production' then
-   perform panglima.enqueue(m.id,ev,cid::text) from panglima.member m where m.status='active' and not m.mentor and (mid is null or m.id::text=mid);
+   perform panglima.enqueue(m.id,ev,cid::text) from panglima.member m where m.status='active' and not m.mentor and (recipients is null or m.id::text=any(recipients));
   else
-   update panglima.demo_workspace set events=coalesce((select jsonb_agg(jsonb_build_object('id',gen_random_uuid(),'event',ev,'recipient',m.email,'created',now())) from panglima.demo_person m where m.sid=ws_key and m.status='active' and not m.mentor and (mid is null or m.id=mid)),'[]')||jsonb_path_query_array(events,'$[0 to 28]') where sid=ws_key;
+   update panglima.demo_workspace set events=coalesce((select jsonb_agg(jsonb_build_object('id',gen_random_uuid(),'event',ev,'recipient',m.email,'created',now())) from panglima.demo_person m where m.sid=ws_key and m.status='active' and not m.mentor and (recipients is null or m.id=any(recipients))),'[]')||jsonb_path_query_array(events,'$[0 to 28]') where sid=ws_key;
   end if;end if;
  return jsonb_build_object('today',d,'items',output);
 end$$;
