@@ -60,12 +60,25 @@ try {
   for (const value of ["0.30", "+150.00", "+300.00%", "Win"])
     if (!summary.includes(value)) throw Error(summary);
   await p.fill("[name=balance]", "70");
+  await p.fill("[name=layers]", "4");
+  const verifyLots = async () => {
+    const headers = await p.locator("thead th").allTextContents();
+    const row = p.locator("tbody tr").filter({hasText:"+20.00"}).first();
+    const cells = await row.locator("td").allTextContents();
+    for (const [column, value] of Object.entries({
+      "Lot Size": "0.01", Layers: "4", "Total Lot Size": "0.04",
+    })) {
+      if (cells[headers.indexOf(column)] !== value) throw Error(column + " mismatch");
+    }
+  };
   await btn("Confirm");
   await p.waitForSelector("text=+20.00");
+  await verifyLots();
   await p.reload();
   await p.waitForSelector(".graph");
   await btn("Trade Journal");
   await p.waitForSelector("text=+20.00");
+  await verifyLots();
   await btn("Edit");
   if (
     (await p.inputValue("[name=capital]")) !== "50" ||
