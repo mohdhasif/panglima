@@ -64,6 +64,8 @@ try {
   const verifyLots = async () => {
     const headers = await p.locator("thead th").allTextContents();
     const row = p.locator("tbody tr").filter({ hasText: "+20.00" }).first();
+    // The closing form also shows the amount, so wait for the table row itself.
+    await row.waitFor();
     const cells = await row.locator("td").allTextContents();
     for (const [column, value] of Object.entries({
       "Lot Size": "0.01",
