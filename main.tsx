@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { mayDiscard, useBack } from "./back";
 import { setLang, t } from "./i18n";
+import { NewVersion, Working, WorkingNote } from "./progress";
 import { brokers, currencies, sources } from "./options";
 import "./style.css";
 import Contest from "./Contest";
@@ -61,6 +62,8 @@ const fmt = (n: number) =>
     }),
   signed = (n: number) => (n > 0 ? "+" : "") + fmt(n);
 const form = (e: any) => Object.fromEntries(new FormData(e.currentTarget));
+const otherAccount =
+  "This browser is now signed in to another account. Check the name before you continue.";
 const loadError = "Unable to load data. Refresh to retry.";
 
 const states: any = {
@@ -211,7 +214,9 @@ function App() {
       await fn();
     } catch (e: any) {
       A(
-        /invalid login credentials/i.test(e.message)
+        e.message === otherAccount
+          ? otherAccount
+          : /invalid login credentials/i.test(e.message)
           ? "Wrong email or password."
           : /email not confirmed/i.test(e.message)
             ? "Confirm your email first. Use Resend email if you did not receive it."
@@ -225,7 +230,18 @@ function App() {
       B(false);
     }
   }
+  // Another tab can sign in to a different account, and this tab may miss it.
+  // Show that account instead of mixing its access with the old screen.
+  async function sameAccount() {
+    if (!db || !signedIn.current) return true;
+    const { data } = await db.auth.getSession();
+    const now = data.session?.user.id;
+    if (!now || now === signedIn.current) return true;
+    session(now);
+    return false;
+  }
   async function api(op: string, p: any = {}) {
+    if (!(await sameAccount())) throw Error(otherAccount);
     const deviceOp = ["subscribe","unsubscribe","status","test"].includes(op);
     if (deviceOp && db) {
       const {data,error}=await db.rpc("pang_push_device",{action:op,device:p});
@@ -321,8 +337,8 @@ function App() {
         D(res);
         loaded();
       }
-    })().catch(() => {
-      if (live) {
+    })().catch((e) => {
+      if (live && e?.message !== otherAccount) {
         // A failed refresh keeps the data on screen; only a new view is emptied.
         if (shown.current !== view) D(null);
         loadedAt.current = 0;
@@ -335,8 +351,9 @@ function App() {
   }, [id, tab, page, rev, filter, range, chosen]);
   E(() => {
     if ((!cloud && !db) || !id) return;
-    const update = () => {
-      if (!document.hidden && Date.now() - loadedAt.current > 60000)
+    const update = async () => {
+      if (document.hidden) return;
+      if ((await sameAccount()) && Date.now() - loadedAt.current > 60000)
         V((v) => v + 1);
     };
     document.addEventListener("visibilitychange", update);
@@ -460,7 +477,9 @@ function App() {
         G(
           tab === "reset"
             ? "Password updated."
-            : "If eligible, check your inbox and spam for the next step.",
+            : signup
+              ? "Submitted. If eligible, check your inbox and spam for the next step."
+              : "If eligible, check your inbox and spam for the next step.",
         );
       }
     });
@@ -491,7 +510,11 @@ function App() {
               }
             </p>
           )}
-          {msg && <p>{t(msg)}</p>}
+          {msg && (
+            <p className="working done" role="status">
+              {t(msg)}
+            </p>
+          )}
           {(!demo || signup) && (
             <form
               key={tab}
@@ -547,12 +570,29 @@ function App() {
                 </label>
               )}
               <button className="primary" disabled={busy}>
-                {signup
-                  ? t("Submit application")
-                  : tab === "home"
-                    ? t("Sign in")
-                    : t("Continue")}
+                <Working
+                  on={busy}
+                  text={
+                    signup
+                      ? "Submitting…"
+                      : tab === "home"
+                        ? "Signing in…"
+                        : "Processing…"
+                  }
+                >
+                  {signup
+                    ? t("Submit application")
+                    : tab === "home"
+                      ? t("Sign in")
+                      : t("Continue")}
+                </Working>
               </button>
+              {signup && (
+                <WorkingNote
+                  on={busy}
+                  text="Sending your application. This can take about 10 seconds."
+                />
+              )}
             </form>
           )}
           {alert}
@@ -584,7 +624,11 @@ function App() {
     return (
       <div className="auth">
         <Brand />
-        {alert || <p>{t("Loading journal…")}</p>}
+        {alert || (
+          <p className="working">
+            <Working on text="Loading journal…" />
+          </p>
+        )}
         {err && (
           <button
             onClick={() => {
@@ -619,6 +663,7 @@ function App() {
           {demo && me.status === "verify" && (
             <button
               className="primary"
+              disabled={busy}
               onClick={() =>
                 run(async () => {
                   await api("verify");
@@ -626,7 +671,9 @@ function App() {
                 })
               }
             >
-              {t("Simulate email verification")}
+              <Working on={busy} text="Processing…">
+                {t("Simulate email verification")}
+              </Working>
             </button>
           )}
           {alert}
@@ -893,7 +940,13 @@ function App() {
                         </div>
                       </article>
                     ))}
-                  {!data?.length && <p>{t("No students.")}</p>}
+                  {!data && !err ? (
+                    <p className="working">
+                      <Working on text="Loading…" />
+                    </p>
+                  ) : (
+                    !data?.length && <p>{t("No students.")}</p>
+                  )}
                   {pager(data?.length || 0)}
                 </section>
               </>
@@ -963,7 +1016,7 @@ function App() {
                     {t("Count No Trade Day as active")}
                   </label>
                   <button className="primary" disabled={busy}>
-                    {t("Save")}
+                    <Working on={busy} text="Saving…">{t("Save")}</Working>
                   </button>
                   {t(msg)}
                 </form>
@@ -1105,7 +1158,9 @@ function App() {
                   </button>
                 )}
                 <button className="primary" disabled={busy}>
-                  {t("Confirm")}
+                  <Working on={busy} text={modal.action ? "Processing…" : modal.remove ? "Removing…" : "Saving…"}>
+                    {t("Confirm")}
+                  </Working>
                 </button>
               </footer>
             </form>
@@ -1115,4 +1170,9 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <>
+    <NewVersion />
+    <App />
+  </>,
+);

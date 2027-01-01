@@ -532,3 +532,57 @@ em {
     padding: 5px;
   }
 }
+.spin {
+  display: inline-block;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  margin-inline-end: 8px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+/* A slow pulse still shows activity without movement. */
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+.working {
+  color: var(--gold);
+}
+.working:empty {
+  display: none;
+}
+.working.done {
+  padding: 12px 14px;
+  border: 1px solid #1f7a59;
+  border-radius: 10px;
+  background: #0f2a20;
+  color: #b9f5dc;
+}
+.new-version {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 45;
+}
+/* Wait until the open form is closed. */
+body:has(.overlay) .new-version {
+  display: none;
+}

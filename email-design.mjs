@@ -30,7 +30,7 @@ export function layout({ preview, label, title, paragraphs, rows = [], button, u
 <tr><td align="center" style="padding:32px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
 <tr><td align="center" bgcolor="#120d0c" style="padding:34px 24px 30px;border-bottom:3px solid #c79a4b;">
-<div style="font:26px/1.2 ${serif};letter-spacing:7px;color:#e6bd78;">PANG&nbsp;LIMA</div>
+<div style="font:26px/1.2 ${serif};letter-spacing:7px;color:#e6bd78;">PANGLIMA</div>
 <div style="padding-top:8px;font:11px/1.4 ${sans};letter-spacing:4px;color:#b8aa97;">TRADING&nbsp;JOURNAL</div>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="padding:40px 32px 36px;">

@@ -1228,3 +1228,20 @@ body {
   flex-wrap: wrap;
   gap: 8px;
 }
+.pl .pl-viewer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 7px 12px;
+  border: 1px solid #7d5a22;
+  border-radius: 9px;
+  background: #2a1d0b;
+  color: #ffd98a;
+  font-size: 13px;
+}
+.pl-viewer svg {
+  width: 17px;
+  height: 17px;
+}

@@ -1,4 +1,5 @@
 import { language, t } from "./i18n";
+import { Working } from "./progress";
 import React, { useState, useEffect, useRef } from "react";
 import { Trophy, Gift, Plus, RefreshCw, Medal, Clock3 } from "lucide-react";
 import "./contest.css";
@@ -435,7 +436,9 @@ export default function Contest({
                 {t("Cancel")}
               </button>
               <button className="a-main" disabled={busy || loading}>
-                {t(progress) || t("Save contest")}
+                <Working on={busy} text={progress || "Saving…"}>
+                  {t("Save contest")}
+                </Working>
               </button>
             </div>
           </fieldset>

@@ -1,5 +1,6 @@
 import React, { useState as S, useEffect as E } from "react";
 import { PushControl, alertsOf } from "./notices";
+import { Working } from "./progress";
 import { useBack } from "./back";
 import { brokers } from "./options";
 import watermarkURL from "./pdf-watermark.jpg";
@@ -794,8 +795,12 @@ export default function Terminal({
     tell("");
     window.scrollTo(0, 0);
   };
+  const [saving, setSaving] = S(false);
   const saveOptions = async (e: any) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    tell("");
     const f = Object.fromEntries(new FormData(e.currentTarget));
     try {
       await api("profile", {
@@ -816,6 +821,8 @@ export default function Terminal({
       reload();
     } catch {
       tell("Could not save your changes.");
+    } finally {
+      setSaving(false);
     }
   };
   // Saved to the account at once, so every device follows.
@@ -1166,6 +1173,13 @@ export default function Terminal({
             </div>
           )}
         </div>
+        {admin && (
+          <p className="pl-viewer">
+            <ShieldCheck />
+            <b>{t("Admin · View only")}</b>
+            <span>{overall ? t("All students") : info.name}</span>
+          </p>
+        )}
         {error}
         {page === 0 && (
           <>
@@ -1775,9 +1789,11 @@ export default function Terminal({
                         ? ""
                         : t("Demo preferences only. No emails are sent."))}
                   </span>
-                  <button className="cta">
-                    <Check />
-                    {t("Save Changes")}
+                  <button className="cta" disabled={saving}>
+                    <Working on={saving} text="Saving…">
+                      <Check />
+                      {t("Save Changes")}
+                    </Working>
                   </button>
                 </div>
               )}

@@ -1,4 +1,5 @@
 import { language, t } from "./i18n";
+import { Working } from "./progress";
 import React, { useState as S } from "react";
 
 // Changes the password of the signed-in user. "change" checks the current one.
@@ -47,7 +48,9 @@ export function PasswordForm({ change }: any) {
       {input("next", "New password", "new-password")}
       {input("again", "Confirm new password", "new-password")}
       <button className="primary cta" disabled={busy}>
-        {t("Change password")}
+        <Working on={busy} text="Saving…">
+          {t("Change password")}
+        </Working>
       </button>
       <p role="status">{t(note)}</p>
     </form>

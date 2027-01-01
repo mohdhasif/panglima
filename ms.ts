@@ -266,6 +266,19 @@ Allow notifications | Benarkan notifikasi
 Send test (10 s) | Hantar ujian (10 s)
 Send test notification | Hantar notifikasi ujian
 Demo alerts expire with this session. | Makluman demo tamat bersama sesi ini.
+Submitting… | Menghantar…
+Signing in… | Sedang log masuk…
+Processing… | Sedang memproses…
+Removing… | Membuang…
+Loading… | Memuatkan…
+Sending your application. This can take about 10 seconds. | Menghantar permohonan anda. Ini mungkin mengambil masa kira-kira 10 saat.
+Still working. Please keep this page open. | Masih diproses. Sila kekalkan halaman ini terbuka.
+Submitted. If eligible, check your inbox and spam for the next step. | Dihantar. Jika layak, semak peti masuk dan spam anda untuk langkah seterusnya.
+A new version is ready. | Versi baharu sudah sedia.
+Update | Kemas kini
+This browser is now signed in to another account. Check the name before you continue. | Pelayar ini kini log masuk ke akaun lain. Semak nama sebelum meneruskan.
+Admin · View only | Admin · Lihat sahaja
+All students | Semua pelajar
 Discard unsaved changes? | Buang perubahan yang belum disimpan?
 Unable to load data. Refresh to retry. | Data tidak dapat dimuatkan. Muat semula untuk cuba lagi.
 Verify email | Sahkan emel

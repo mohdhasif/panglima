@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { Working } from "./progress";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Send,
@@ -197,7 +198,9 @@ export default function Library({
                     </label>
                     <div className="lib-row">
                       <button className="lib-cta" disabled={busy}>
-                        {t("Save link")}
+                        <Working on={busy} text="Saving…">
+                          {t("Save link")}
+                        </Working>
                       </button>
                       <button
                         type="button"

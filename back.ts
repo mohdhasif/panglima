@@ -7,6 +7,7 @@ const layers: Layer[] = [];
 let depth = Number(history.state?.pl) || 0,
   moving = false,
   queued = false;
+export const hasUnsaved = () => layers.some((x) => x.dirty());
 export const mayDiscard = (dirty: boolean) =>
   !dirty || confirm(t("Discard unsaved changes?"));
 function sync() {
