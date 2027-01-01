@@ -43,6 +43,12 @@ import {
   ArrowUpRight,
   ArrowDownToLine,
   ArrowUpFromLine,
+  BellRing,
+  Languages,
+  LockKeyhole,
+  Moon,
+  Palette,
+  SlidersHorizontal,
 } from "lucide-react";
 import { language, t } from "./i18n";
 import Contest from "./Contest";
@@ -149,6 +155,12 @@ function Tabs({ items, value, set }: any) {
     </div>
   );
 }
+const toggleIcons: any = {
+  "Email Notifications": Mail,
+  "Performance Alerts": BellRing,
+  "Weekly Report": FileChartColumn,
+  "Dark Mode": Moon,
+};
 function Panel({ title, icon: Icon, extra, children, style = "" }: any) {
   return (
     <section className={"pl-box " + style}>
@@ -841,7 +853,9 @@ export default function Terminal({
   };
   const toggles = (names: string[]) => (
     <>
-      {names.map((k) => (
+      {names.map((k) => {
+        const Icon = toggleIcons[k];
+        return (
         <button
           type="button"
           key={k}
@@ -852,11 +866,12 @@ export default function Terminal({
             setOptions({ ...options, [k]: !options[k] });
           }}
         >
-          <Mail />
+          <Icon />
           {t(k)}
           <i />
         </button>
-      ))}
+        );
+      })}
     </>
   );
   const menuOf = (list: number[], short = false) => list.map((i) => {
@@ -1659,10 +1674,10 @@ export default function Terminal({
             {pref === "Security" && (
               <div className="pl-settings">
                 <div className="pl-two">
-                  <Panel title={t("Change password")}>
+                  <Panel title={t("Change password")} icon={LockKeyhole}>
                     <PasswordForm change={changePassword} />
                   </Panel>
-                  <Panel title={t("Your data")}>
+                  <Panel title={t("Your data")} icon={ShieldCheck}>
                     <p>{t("How Panglima collects, uses and shares your data.")}</p>
                     <PrivacyNotice />
                   </Panel>
@@ -1680,7 +1695,7 @@ export default function Terminal({
               <div className="pl-two">
                 {pref === "Profile" && (
                   <>
-                    <Panel title={t("Profile")}>
+                    <Panel title={t("Profile")} icon={CircleUserRound}>
                       <div className="pl-user">
                         <CircleUserRound />
                         <div>
@@ -1704,7 +1719,7 @@ export default function Terminal({
                   </>
                 )}
                 {pref === "Edit Profile" && (
-                  <Panel title={t("Edit Profile")}>
+                  <Panel title={t("Edit Profile")} icon={CircleUserRound}>
                     <label>
                       {t("Full name")}
                       <input
@@ -1719,7 +1734,7 @@ export default function Terminal({
                   </Panel>
                 )}
                 {pref === "Trading Account" && (
-                  <Panel title={t("Trading Account")}>
+                  <Panel title={t("Trading Account")} icon={Wallet}>
                     <label>
                       {t("MT5 Account ID")}
                       <input name="account" defaultValue={info.account || ""} />
@@ -1738,7 +1753,7 @@ export default function Terminal({
                   </Panel>
                 )}
                 {(pref === "Notifications" || pref === "Profile") && (
-                  <Panel title={t("Preferences")}>
+                  <Panel title={t("Preferences")} icon={SlidersHorizontal}>
                     {toggles([
                       "Email Notifications",
                       "Performance Alerts",
@@ -1753,11 +1768,14 @@ export default function Terminal({
                   </Panel>
                 )}
                 {(pref === "Appearance" || pref === "Profile") && (
-                  <Panel title={t("Appearance")}>
+                  <Panel title={t("Appearance")} icon={Palette}>
                     {!overall && toggles(["Dark Mode"])}
                     {language && (
                       <div className="pl-pair pl-language">
-                        <span>{t("Language")}</span>
+                        <span className="pl-label">
+                          <Languages />
+                          {t("Language")}
+                        </span>
                         <div className="pl-tabs" role="group" aria-label={t("Language")}>
                           {[
                             ["en", "English"],

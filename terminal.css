@@ -1245,3 +1245,19 @@ body {
   width: 17px;
   height: 17px;
 }
+.pl-language .pl-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--txt);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pl .pl-label svg {
+  width: 18px;
+  height: 18px;
+  color: var(--gold);
+}
+.pl .pl-language {
+  padding: 6px 10px;
+}
