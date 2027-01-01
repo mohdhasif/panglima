@@ -81,13 +81,18 @@ aside {
   gap: 8px;
   color: var(--gold);
   font: 700 21px Georgia;
-  letter-spacing: 0.6px;
+  letter-spacing: -0.3px;
   margin-bottom: 38px;
   white-space: nowrap;
 }
+.brand i {
+  width: 76px;
+  height: 51px;
+  background: url("./pang5-kechik.webp") center/contain no-repeat;
+}
 .brand small {
   font: 600 9px "Segoe UI";
-  letter-spacing: 2.2px;
+  letter-spacing: 1.3px;
   color: #d8b988;
   display: block;
   margin-top: 4px;

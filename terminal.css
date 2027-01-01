@@ -134,10 +134,10 @@ body {
   margin-bottom: 14px;
 }
 .pl-logo > div {
-  width: 115px;
-  height: 92px;
-  background: url("./panglima.webp") left center/300% auto no-repeat;
-  mask-image: radial-gradient(ellipse, #000 45%, transparent 73%);
+  width: 132px;
+  height: 90px;
+  margin-bottom: 6px;
+  background: url("./pang5-kechik.webp") center/contain no-repeat;
 }
 .pl-logo b {
   font:
@@ -146,10 +146,10 @@ body {
   background: linear-gradient(#ffefbb, #df9947 65%, #ffe89f);
   background-clip: text;
   color: transparent;
-  letter-spacing: -0.6px;
+  letter-spacing: -1.2px;
 }
 .pl-logo small {
-  letter-spacing: 2px;
+  letter-spacing: 1.2px;
   font-size: 9px;
   color: #f7cd86;
   margin-top: 5px;
@@ -977,14 +977,16 @@ body {
   }
   .pl-mobile .pl-logo {
     display: grid;
-    grid-template-columns: 47px 1fr;
+    grid-template-columns: 64px 1fr;
+    column-gap: 6px;
     grid-template-rows: 1fr 1fr;
     margin: 0;
   }
   .pl-mobile .pl-logo > div {
     grid-row: span 2;
-    width: 45px;
-    height: 42px;
+    width: 64px;
+    height: 43px;
+    margin: 0;
   }
   .pl-mobile .pl-logo b {
     font-size: 17px;
@@ -992,7 +994,7 @@ body {
   }
   .pl-mobile .pl-logo small {
     font-size: 6px;
-    letter-spacing: 1.7px;
+    letter-spacing: 1.1px;
     align-self: start;
   }
   .pl-content {

@@ -72,13 +72,7 @@ const states: any = {
 function Brand() {
   return (
     <div className="brand">
-      <svg width="45" height="51" viewBox="0 0 44 50" fill="#edbf74">
-        <path
-          d="M22 1 3 14 9 40 22 49 35 40 41 14ZM22 4 38 15 33 38 22 46 11 38 6 15Z"
-          fillRule="evenodd"
-        />
-        <path d="m10 19 12-12 8 9-10-4 5 5-15 6zm1 6 24-8-4 10-7 4-2 11-3-13 9-4 1-3-13 6 1 9z" />
-      </svg>
+      <i />
       <div>
         PANGLIMA<small>TRADING JOURNAL</small>
       </div>
