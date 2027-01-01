@@ -22,7 +22,7 @@ const sample = (
     phone: "0123456789",
     currency: "USD",
     kind: "Demo",
-    broker: "Pang Lima",
+    broker: "Panglima",
     capital: 5000,
     source: "Telegram",
   },

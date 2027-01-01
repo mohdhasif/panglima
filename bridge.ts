@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     return result(row.payload);
   } catch (e) {
     const code = e?.code || "connection";
-    console.error("Pang Lima error", code);
+    console.error("Panglima error", code);
     return result(
       {
         error:

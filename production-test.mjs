@@ -214,7 +214,7 @@ for (const age of [3, 5]) {
 mailbox.length = 0;
 await post();
 assert.equal((await queued(b, "reminder")).length, 1);
-assert.deepEqual(mailbox.filter((m) => m.to === "badrul@example.test").map((m) => m.subject), ["Pang Lima | Account suspended"]);
+assert.deepEqual(mailbox.filter((m) => m.to === "badrul@example.test").map((m) => m.subject), ["Panglima | Account suspended"]);
 for (const sql of [
   "select * from panglima.entry", "select info from panglima.member", "update panglima.member set status='active'",
   "update panglima.mail set recipient='x'", "select panglima.check_days('2999-01-01')", "select * from auth.users",

@@ -1,4 +1,4 @@
-name: Pang Lima worker
+name: Panglima worker
 on:
   # The Cloudflare cron in push-cloud.mjs starts this every ten minutes.
   # This schedule is a fallback: GitHub starts it hours late or drops it. Notices

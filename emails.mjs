@@ -82,7 +82,7 @@ export function emailHtml(event, data, { appUrl, member }) {
     title: escape(title),
     paragraphs: paragraphs.map(escape),
     rows: report ? weekly(data).map((row) => row.map(escape)) : [],
-    button: member ? "Review applications" : "Open Pang Lima",
+    button: member ? "Review applications" : "Open Panglima",
     url: escape(appUrl),
     footer: body.endsWith(settings) ? escape(off) : "",
   });
@@ -105,14 +105,14 @@ export async function sendEmails(query, send, { from, adminEmail, appUrl }) {
       await send({
         from,
         to: admin ? adminEmail : r.recipient,
-        subject: "Pang Lima | " + subject,
+        subject: "Panglima | " + subject,
         text:
           "Hello,\n\n" +
           body +
           (admin ? "\nStudent reference " + r.member : "") +
           "\n\n" +
           appUrl +
-          "\nTeam Pang Lima",
+          "\nTeam Panglima",
         html: emailHtml(r.event, r.data || {}, { appUrl, member: admin && r.member }),
         messageId: "<pl-" + r.id + "@" + new URL(appUrl).hostname + ">",
       });

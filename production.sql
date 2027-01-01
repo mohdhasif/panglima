@@ -2,13 +2,13 @@
 -- Apply once. In whatsapplink, apply migrations/2026-12-30-shared-upgrade.sql first.
 -- In an empty project, apply schema.sql and contest.sql first.
 -- Logins of the other systems in the same project are left alone: they get no
--- Pang Lima profile, and pang_api refuses them.
+-- Panglima profile, and pang_api refuses them.
 begin;
 
 -- Deleting a login also deletes the student's profile, journal and devices.
 alter table panglima.member add constraint member_login foreign key(id) references auth.users(id) on delete cascade;
 
--- Each signup from the Pang Lima form becomes one application. Only known fields
+-- Each signup from the Panglima form becomes one application. Only known fields
 -- are copied, because the browser controls this metadata. An error cancels the signup.
 create function panglima.on_signup() returns trigger language plpgsql security definer set search_path='' as $$
 declare s jsonb:=new.raw_user_meta_data->'student'; clean jsonb;

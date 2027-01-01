@@ -1,4 +1,4 @@
-# Pang Lima Web Push
+# Panglima Web Push
 
 The production app and database demo use separate browser origins and subscriptions. The contest-only static showcase is outside this deployment. The public key is in .env.app and .env.preview. No private credentials belong in the client.
 

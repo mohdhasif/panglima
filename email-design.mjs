@@ -1,4 +1,4 @@
-// One look for every Pang Lima email. Email apps ignore most CSS, so the layout
+// One look for every Panglima email. Email apps ignore most CSS, so the layout
 // uses tables and inline styles. No images: many inboxes block them by default.
 // "node email-design.mjs" rewrites the two templates pasted into Supabase Auth.
 import fs from "node:fs";
@@ -44,7 +44,7 @@ ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspa
 ${link ? `<p style="margin:28px 0 0;font:13px/1.6 ${sans};color:#756d62;">If the button does not work, copy this link into your browser:<br><a href="${url}" style="color:#8f1220;word-break:break-all;">${url}</a></p>` : ""}
 </td></tr>
 <tr><td align="center" style="padding:24px 24px 0;font:12px/1.7 ${sans};color:#756d62;">
-${footer ? footer + "<br>" : ""}Pang Lima Trading Journal
+${footer ? footer + "<br>" : ""}Panglima Trading Journal
 </td></tr>
 </table>
 </td></tr>
@@ -62,7 +62,7 @@ export const authTemplates = {
     label: "REGISTRATION",
     title: "Confirm your email",
     paragraphs: [
-      "Thank you for applying to Pang Lima. Confirm your email address to send your application to your mentor for review.",
+      "Thank you for applying to Panglima. Confirm your email address to send your application to your mentor for review.",
       "Sign in anytime after that to check your application status.",
     ],
     button: "Confirm email",
@@ -74,7 +74,7 @@ export const authTemplates = {
     label: "ACCOUNT SECURITY",
     title: "Reset your password",
     paragraphs: [
-      "We received a request to reset the password for your Pang Lima account. Choose a new one using the button below.",
+      "We received a request to reset the password for your Panglima account. Choose a new one using the button below.",
       "This link can be used once and expires soon.",
     ],
     button: "Choose a new password",

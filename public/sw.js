@@ -5,7 +5,7 @@ self.addEventListener("push", (event) => {
     data = event.data.json();
   } catch {}
   event.waitUntil(
-    self.registration.showNotification("Pang Lima | " + (data.title || "Notification"), {
+    self.registration.showNotification("Panglima | " + (data.title || "Notification"), {
       body: data.body || "Open the app for details.",
       tag: data.tag,
     }),

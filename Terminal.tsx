@@ -1,5 +1,7 @@
 import React, { useState as S, useEffect as E } from "react";
 import { PushControl, alertsOf } from "./notices";
+import { useBack } from "./back";
+import watermarkURL from "./pdf-watermark.jpg";
 import { PasswordForm, PrivacyNotice } from "./account";
 import {
   ChartNoAxesCombined,
@@ -64,8 +66,11 @@ const fmt = (v: number, d = 2) =>
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });
-const money = (v: number) => (v > 0 ? "+" : "") + fmt(v);
-const tone = (n: number) => (n < 0 ? "negative" : n > 0 ? "positive" : "");
+// Whole cents, so a rounding residue or negative zero shows as plain 0.00.
+const cents = (v: number) => Math.round(v * 100) / 100 || 0;
+const money = (v: number) => (cents(v) > 0 ? "+" : "") + fmt(cents(v));
+const tone = (n: number) =>
+  cents(n) < 0 ? "negative" : cents(n) > 0 ? "positive" : "";
 const lotFormat = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
@@ -350,7 +355,7 @@ function Bars({ list, big = false, small = false }: any) {
       {!small && (
         <div className="pl-scale">
           {[hi, (hi + low) / 2, low].map((v, i) => (
-            <small key={i}>{fmt(v, 0)}</small>
+            <small key={i}>{fmt(Math.round(v) || 0, 0)}</small>
           ))}
         </div>
       )}
@@ -376,22 +381,118 @@ function Bars({ list, big = false, small = false }: any) {
     </div>
   );
 }
-function reportPDF(title: string, lines: string[]) {
+// Binary string of the watermark; a failed load is retried on the next use.
+let watermark: Promise<string> | null = null;
+const loadWatermark = () =>
+  (watermark ??= fetch(watermarkURL)
+    .then((r) => {
+      if (!r.ok) throw Error();
+      return r.arrayBuffer();
+    })
+    .then((b) =>
+      Array.from(new Uint8Array(b), (x) => String.fromCharCode(x)).join(""),
+    )
+    .catch(() => {
+      watermark = null;
+      return "";
+    }));
+// Helvetica widths (per 1000) of the characters used in figures.
+const glyph: Record<string, number> = {
+  ".": 278, ",": 278, " ": 278, "-": 333, "+": 584, "%": 889,
+};
+const textWidth = (v: string, size: number) =>
+  ([...v].reduce((n, c) => n + (glyph[c] ?? 556), 0) * size) / 1000;
+async function reportPDF(
+  title: string,
+  period: string,
+  details: string[][],
+  tables: { head: string[]; rows: string[][] }[],
+  note: string,
+) {
+  const logo = await loadWatermark();
   const esc = (x: string) =>
-    x.replace(/[^ -~]/g, " ").replace(/[()\\]/g, "\\$&");
+    x.replace(/—/g, "-").replace(/[^ -~]/g, " ").replace(/[()\\]/g, "\\$&");
+  const text = (font: string, color: string, x: number, y: number, v: string) =>
+    "BT /" + font + " Tf " + color + " rg " + x + " " + y + " Td (" + esc(v) + ") Tj ET\n";
+  const box = (color: string, x: number, y: number, w: number, h: number) =>
+    color + " rg " + [x, y, w, h].join(" ") + " re f\n";
+  const white = "1 1 1",
+    gold = "0.93 0.75 0.45",
+    ink = "0.1 0.08 0.08",
+    grey = "0.45 0.42 0.42",
+    dark = "0.06 0.04 0.05",
+    left = 40,
+    width = 515,
+    right = left + width,
+    row = 23;
+  // Fills go under the watermark and words above it, so both stay clear.
+  let fills = "",
+    words = "";
+  details.forEach(([k, v], i) => {
+    const x = left + 12 + [0, 245, 430][i];
+    const max = [34, 28, 8][i];
+    words += text("F 8.5", grey, x, 705, k);
+    words += text("B 11", ink, x, 689, v.length > max ? v.slice(0, max - 3) + "..." : v);
+  });
+  fills += box("0.965 0.95 0.94", left, 678, width, 42);
+  let y = 654;
+  for (const { head, rows } of tables) {
+    // The first column is wide and left-aligned; figures align on the right.
+    const edge = (i: number) => right - 12 - (head.length - 1 - i) * 130;
+    const put = (font: string, size: number, color: string, v: string, i: number) =>
+      text(font + " " + size, color, i ? +(edge(i) - textWidth(v, size)).toFixed(2) : left + 12, y + 7.5, v);
+    y -= row;
+    fills += box(dark, left, y, width, row) + box("0.72 0.04 0.09", left, y, 4, row);
+    head.forEach((h, i) => (words += put("B", 10.5, white, h, i)));
+    rows.forEach((cells, n) => {
+      y -= row;
+      if (n % 2) fills += box("0.975 0.965 0.96", left, y, width, row);
+      fills += box("0.86 0.83 0.82", left, y, width, 0.6);
+      cells.forEach((v, i) => {
+        const color = !i ? ink : v[0] === "+" ? "0.02 0.48 0.3" : /^-\d/.test(v) ? "0.75 0.04 0.1" : ink;
+        words += put(i === 1 ? "B" : "F", 10.5, color, v, i);
+      });
+    });
+    y -= 26;
+  }
+  if (note) words += text("F 9", grey, left, 30, note);
   const content =
-    "0.56 0.03 0.07 rg 0 745 595 97 re f BT /F 22 Tf 1 1 1 rg 38 795 Td (PANG LIMA   /   " +
-    esc(title) +
-    ") Tj ET\nBT /F 12 Tf 0.1 0.08 0.08 rg 40 700 Td 23 TL " +
-    lines.map((s) => "(" + esc(s) + ") Tj T*").join(" ") +
-    " ET";
+    fills +
+    (logo ? "q /G gs 500 0 0 333 47.5 205 cm /W Do Q\n" : "") +
+    // Header: dark band, slanted red panel, gold rule.
+    box(dark, 0, 742, 595, 100) +
+    "0.36 0.02 0.05 rg 322 742 m 362 842 l 380 842 l 340 742 l f\n" +
+    "0.72 0.04 0.09 rg 340 742 m 380 842 l 595 842 l 595 742 l f\n" +
+    box(gold, 0, 739, 595, 3) +
+    "-0.8 Tc " +
+    text("B 30", white, 40, 790, "PANGLIMA") +
+    "2.2 Tc " +
+    text("F 8.5", gold, 41, 771, "TRADING JOURNAL") +
+    "0 Tc " +
+    text("B 17", white, 398, 793, title) +
+    text("F 9.5", white, 398, 773, period) +
+    words;
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 5 0 R /B 6 0 R >>" +
+      (logo
+        ? " /XObject << /W 7 0 R >> /ExtGState << /G << /ca 0.13 /BM /Multiply >> >>"
+        : "") +
+      " >> >>",
     "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
   ];
+  if (logo)
+    objs.push(
+      "<< /Type /XObject /Subtype /Image /Width 1080 /Height 720 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " +
+        logo.length +
+        " >>\nstream\n" +
+        logo +
+        "\nendstream",
+    );
+  const size = objs.length + 1;
   let doc = "%PDF-1.4\n",
     refs = "0000000000 65535 f \n";
   objs.forEach((o, i) => {
@@ -400,14 +501,20 @@ function reportPDF(title: string, lines: string[]) {
   });
   const pos = doc.length;
   doc +=
-    "xref\n0 6\n" +
+    "xref\n0 " +
+    size +
+    "\n" +
     refs +
-    "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" +
+    "trailer\n<< /Size " +
+    size +
+    " /Root 1 0 R >>\nstartxref\n" +
     pos +
     "\n%%EOF";
+  // One byte per character, so the image survives and the offsets stay right.
+  const bytes = Uint8Array.from(doc, (c) => c.charCodeAt(0));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([doc], { type: "application/pdf" }));
-  a.download = "Pang-Lima-Report.pdf";
+  a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  a.download = "Panglima-Report.pdf";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
@@ -452,6 +559,13 @@ export default function Terminal({
       ),
     );
   const alerts = alertsOf(user);
+  // True while Settings holds changes that have not been saved.
+  const unsaved = React.useRef(false);
+  useBack(page !== 0, () => jump(0), () => unsaved.current);
+  useBack(side, () => show(false));
+  E(() => {
+    if (page === 2) loadWatermark();
+  }, [page]);
   const info = user.info,
     currency = info.currency || "USD",
     current = date || rows[0]?.day || today;
@@ -477,7 +591,12 @@ export default function Terminal({
       "Trading Patterns",
       "Profit Factor",
     ],
-    reports = ["Monthly Report", "Weekly Report", "Custom Range"],
+    reports = [
+      "Monthly Report",
+      "Weekly Report",
+      "Daily Report",
+      "Custom Range",
+    ],
     prefs = ["Profile", "Trading Account", "Notifications", "Appearance"];
   if (live && !admin) prefs.push("Security");
   const frame =
@@ -611,6 +730,7 @@ export default function Terminal({
     count = Math.ceil(display.length / size) || 1,
     at = Math.min(idx, count - 1);
   const jump = (i: number) => {
+    unsaved.current = false;
     go(i);
     menu("");
     show(false);
@@ -627,6 +747,7 @@ export default function Terminal({
         broker: f.broker || info.broker,
         options,
       });
+      unsaved.current = false;
       if (!cloud && !live) sessionStorage.setItem(pk, JSON.stringify(options));
       tell(
         live
@@ -648,7 +769,10 @@ export default function Terminal({
           key={k}
           className="pl-toggle"
           aria-pressed={options[k]}
-          onClick={() => setOptions({ ...options, [k]: !options[k] })}
+          onClick={() => {
+            unsaved.current = true;
+            setOptions({ ...options, [k]: !options[k] });
+          }}
         >
           <Mail />
           {k}
@@ -706,27 +830,38 @@ export default function Terminal({
       />
     </div>
   );
-  const download = () =>
-    reportPDF(report, [
-      info.name + "     " + start + " to " + end + "     " + currency,
-      "",
-      "Net P&L     " + money(s.net),
-      "Win rate     " + s.rate,
-      ...stats.map(([k, v]) => k + "     " + v),
-      "",
-      "Total profit     " + money(s.gross),
-      "Total loss     " + money(s.loss),
-      "Maximum drawdown     " + money(-s.dd),
-      "Average R:R     " + s.rr,
-      "Profit factor     " + s.pf,
-      "",
-      "Performance by asset",
-      ...assets
-        .slice(0, 7)
-        .map(([k, v, p]) => k + "     " + v + " trades    " + p),
-      "",
+  const download = () => {
+    const span = start === end ? start : start + " to " + end;
+    return reportPDF(
+      report,
+      span,
+      [
+        ["Name", info.name],
+        ["Period", span],
+        ["Currency", currency],
+      ],
+      [
+        {
+          head: ["Performance Summary", "Value"],
+          rows: [
+            ["Net P&L", money(s.net)],
+            ["Win Rate", s.rate],
+            ...stats.map(([k, v]) => [String(k), String(v)]),
+            ["Total Profit", money(s.gross)],
+            ["Total Loss", money(s.loss)],
+            ["Max Drawdown", money(-s.dd)],
+            ["Average R:R", s.rr],
+            ["Profit Factor", s.pf],
+          ],
+        },
+        {
+          head: ["Performance by Asset", "Trades", "Share"],
+          rows: assets.slice(0, 7).map((a) => a.map(String)),
+        },
+      ].filter((t) => t.rows.length),
       live ? "" : "Demo data only",
-    ]);
+    );
+  };
   const breakdown = (arr: any[]) =>
     arr.map(([key, v]) => (
       <div className="pl-pair" key={key}>
@@ -738,6 +873,19 @@ export default function Terminal({
     ));
   const account = (
     <div>
+      <h3>Personal Details</h3>
+      {[
+        ["Name", info.name],
+        ["Username", info.username],
+        ["Phone", info.phone],
+        ["State", info.state],
+        ["Source", info.source],
+      ].map(([k, v]) => (
+        <div className="pl-pair" key={k}>
+          <span>{k}</span>
+          <b>{v || "—"}</b>
+        </div>
+      ))}
       <h3>Trading Account</h3>
       <div className="pl-pair">
         <span>MT5 Account ID</span>
@@ -760,7 +908,7 @@ export default function Terminal({
   const logo = (
     <div className="pl-logo">
       <div />
-      <b>PANG LIMA</b>
+      <b>PANGLIMA</b>
       <small>TRADING JOURNAL</small>
     </div>
   );
@@ -1354,13 +1502,20 @@ export default function Terminal({
                     <PasswordForm change={changePassword} />
                   </Panel>
                   <Panel title="Your data">
-                    <p>How Pang Lima collects, uses and shares your data.</p>
+                    <p>How Panglima collects, uses and shares your data.</p>
                     <PrivacyNotice />
                   </Panel>
                 </div>
               </div>
             )}
-            <form onSubmit={saveOptions} className="pl-settings" hidden={pref === "Security"}>
+            <form
+              onSubmit={saveOptions}
+              onInput={() => {
+                unsaved.current = true;
+              }}
+              className="pl-settings"
+              hidden={pref === "Security"}
+            >
               <div className="pl-two">
                 {pref === "Profile" && (
                   <>

@@ -21,6 +21,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
+import { mayDiscard, useBack } from "./back";
 import "./style.css";
 import Contest from "./Contest";
 import Library from "./Library";
@@ -78,7 +79,7 @@ function Brand() {
         <path d="m10 19 12-12 8 9-10-4 5 5-15 6zm1 6 24-8-4 10-7 4-2 11-3-13 9-4 1-3-13 6 1 9z" />
       </svg>
       <div>
-        PANG LIMA<small>TRADING JOURNAL</small>
+        PANGLIMA<small>TRADING JOURNAL</small>
       </div>
     </div>
   );
@@ -156,7 +157,25 @@ function App() {
   const loadedAt = React.useRef(0);
   const mentor = me?.mentor,
     who = chosen || me;
+  // True while a form holds input that has not been submitted.
+  const typed = React.useRef(false);
+  E(() => {
+    typed.current = false;
+  }, [modal]);
+  const closeModal = () => {
+    H(null);
+    A("");
+  };
+  useBack(!id && !["home", "reset"].includes(tab), () => go("home"), () => typed.current);
+  useBack(
+    !!id && !!mentor && tab !== "members" && (tab !== "home" || !!chosen),
+    () => go("members"),
+    () => typed.current,
+  );
+  useBack(open, () => O(false));
+  useBack(!!modal, closeModal, () => typed.current);
   function go(k: string, c: any = null) {
+    typed.current = false;
     C(c);
     T(k);
     P(0);
@@ -423,7 +442,7 @@ function App() {
     });
   }
   if (!demo && !db)
-    return <p>Production access requires a Pang Lima database.</p>;
+    return <p>Production access requires a Panglima database.</p>;
   if (!id)
     return (
       <div className="auth">
@@ -450,7 +469,13 @@ function App() {
           )}
           {msg && <p>{msg}</p>}
           {(!demo || signup) && (
-            <form key={tab} onSubmit={auth}>
+            <form
+              key={tab}
+              onSubmit={auth}
+              onInput={() => {
+                typed.current = true;
+              }}
+            >
               <div className="fields">
                 {signup && (
                   <>
@@ -735,7 +760,14 @@ function App() {
               </button>
             </div>
           </aside>
-          <main>
+          <main
+            onInput={(e) => {
+              if ((e.target as HTMLInputElement).form) typed.current = true;
+            }}
+            onSubmit={() => {
+              typed.current = false;
+            }}
+          >
             <header>
               <button className="hamb" onClick={() => O(!open)}>
                 {open ? <X /> : <Menu />}
@@ -930,10 +962,8 @@ function App() {
                       : "Trade entry"}
               </h2>
               <button
-                onClick={() => {
-                  H(null);
-                  A("");
-                }}
+                aria-label="Close"
+                onClick={() => mayDiscard(typed.current) && closeModal()}
               >
                 <X />
               </button>
@@ -941,6 +971,7 @@ function App() {
             <form
               onSubmit={save}
               onInput={(e) => {
+                typed.current = true;
                 if (!rest && !modal.action && !modal.remove)
                   setTradeInput(form(e));
               }}
