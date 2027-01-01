@@ -1,6 +1,7 @@
 import React, { useState as S, useEffect as E } from "react";
 import { PushControl, alertsOf } from "./notices";
 import { useBack } from "./back";
+import { brokers } from "./options";
 import watermarkURL from "./pdf-watermark.jpg";
 import { PasswordForm, PrivacyNotice } from "./account";
 import {
@@ -39,6 +40,8 @@ import {
   ChartPie,
   Clock3,
   ArrowUpRight,
+  ArrowDownToLine,
+  ArrowUpFromLine,
 } from "lucide-react";
 import Contest from "./Contest";
 import Library from "./Library";
@@ -103,11 +106,7 @@ const stat = (a: any[]) => {
     maxLoss = Math.min(x.pnl, maxLoss);
   }
   const gross = sum(a.filter((x) => x.pnl > 0)),
-    loss = sum(a.filter((x) => x.pnl < 0)),
-    expect = a.length ? net / a.length : 0;
-  const std = Math.sqrt(
-    a.reduce((s, x) => s + (x.pnl - expect) ** 2, 0) / (a.length || 1),
-  );
+    loss = sum(a.filter((x) => x.pnl < 0));
   const rr = a.filter((x) => x.rr != null);
   return {
     total: a.length,
@@ -120,11 +119,8 @@ const stat = (a: any[]) => {
     loss,
     dd,
     maxLoss,
-    expect,
     rr: rr.length ? fmt(rr.reduce((s, x) => s + x.rr, 0) / rr.length) : "—",
     pf: loss ? fmt(-gross / loss) : "—",
-    sharpe: std ? fmt(expect / std) : "—",
-    recovery: dd ? fmt(net / dd) : "—",
   };
 };
 function Tabs({ items, value, set }: any) {
@@ -634,7 +630,7 @@ export default function Terminal({
     if (row.capital != null) ledger.set(row.id, Math.round(row.capital * 100));
     else if (legacy != null) {
       ledger.set(row.id, legacy);
-      legacy += Math.round(row.pnl * 100);
+      legacy += Math.round((row.pnl - (row.withdrawal || 0)) * 100);
     }
   }
   const before = (r: any) =>
@@ -647,10 +643,27 @@ export default function Terminal({
   const editTrade = (r: any) =>
     edit({ ...r, capital: before(r), balance: after(r) });
   const all = sorted.filter((r) => r.side !== "Rest");
+  // Deposits come from Capital: the first one counts in full, later ones only
+  // by the amount above what the previous trade left after its withdrawal.
+  const deposits = new Map<string, number>();
+  let funds: number | null = null;
+  for (const r of [...all].reverse()) {
+    const opening = ledger.get(r.id),
+      closing = after(r);
+    if (opening != null && (funds == null || r.capital != null))
+      deposits.set(r.id, Math.max(0, opening - (funds ?? 0)));
+    if (closing != null)
+      funds = Math.round(closing * 100) - Math.round((r.withdrawal || 0) * 100);
+  }
   const entries = sorted.filter((r) => r.day >= start && r.day <= end);
   const trades = entries.filter((r) => r.side !== "Rest"),
     list = [...trades].reverse(),
-    s = stat(trades);
+    s = stat(trades),
+    deposited =
+      trades.reduce((n, r) => n + (deposits.get(r.id) || 0), 0) / 100,
+    withdrawn =
+      trades.reduce((n, r) => n + Math.round((r.withdrawal || 0) * 100), 0) /
+      100;
   const monthly = Array.from({ length: +m.slice(5) }, (_, i) => ({
     key: monthNames[i],
     net: sum(all.filter((r) => r.day.startsWith(m.slice(0, 5) + pad(i + 1)))),
@@ -670,20 +683,14 @@ export default function Terminal({
     top = Math.max(top, balance);
     return { key: label(x.day), net: balance - top };
   });
-  const sparks: number[][] = [[], [], [], [], []];
+  const sparks: number[][] = [[], [], [], []];
   let wins = 0,
     profit = 0,
-    high = 0,
-    rr = 0,
-    rc = 0;
+    high = 0;
   list.forEach((r, i) => {
     wins += Number(r.pnl > 0);
     profit += r.pnl;
     high = Math.max(high, profit);
-    if (r.rr != null) {
-      rc++;
-      rr += r.rr;
-    }
     if (
       i % Math.max(1, Math.ceil(list.length / 50)) === 0 ||
       i === list.length - 1
@@ -691,8 +698,7 @@ export default function Terminal({
       sparks[0].push(i + 1);
       sparks[1].push(wins / (i + 1));
       sparks[2].push(profit);
-      if (rc) sparks[3].push(rr / rc);
-      sparks[4].push(profit - high);
+      sparks[3].push(profit - high);
     }
   });
   const assets = unique(trades.map((t) => t.symbol))
@@ -852,6 +858,8 @@ export default function Terminal({
             ["Max Drawdown", money(-s.dd)],
             ["Average R:R", s.rr],
             ["Profit Factor", s.pf],
+            ["Total Deposit", fmt(deposited)],
+            ["Total Withdrawal", fmt(withdrawn)],
           ],
         },
         {
@@ -1101,15 +1109,20 @@ export default function Terminal({
                 cls={trend(s.net)}
               />
               <Metric
-                icon={ChartColumnIncreasing}
-                values={sparks[3]}
+                icon={ArrowDownToLine}
                 n={4}
-                title="Average R:R"
-                value={s.rr}
+                title="Total Deposit"
+                value={fmt(deposited) + " " + currency}
+              />
+              <Metric
+                icon={ArrowUpFromLine}
+                n={6}
+                title="Total Withdrawal"
+                value={fmt(withdrawn) + " " + currency}
               />
               <Metric
                 icon={TriangleAlert}
-                values={sparks[4]}
+                values={sparks[3]}
                 n={5}
                 title="Max Drawdown"
                 value={money(-s.dd) + " " + currency}
@@ -1168,7 +1181,7 @@ export default function Terminal({
               <Tabs items={analytics} value={analysis} set={choose} />
               {picker}
             </div>
-            <div className="pl-metrics four">
+            <div className="pl-metrics three">
               {[
                 [
                   TrendingUp,
@@ -1177,22 +1190,16 @@ export default function Terminal({
                   "Gross profit divided by gross loss",
                 ],
                 [
-                  ChartNoAxesCombined,
-                  "Sharpe Ratio",
-                  s.sharpe,
-                  "Per trade, normalized to a fixed starting balance. Zero risk-free rate.",
+                  ArrowDownToLine,
+                  "Total Deposit",
+                  fmt(deposited) + " " + currency,
+                  "First capital plus later top-ups, from the Trade Journal",
                 ],
                 [
-                  Activity,
-                  "Recovery Factor",
-                  s.recovery,
-                  "Net profit divided by maximum drawdown",
-                ],
-                [
-                  Target,
-                  "Expectancy",
-                  money(s.expect) + " " + currency,
-                  "Average net P&L per trade",
+                  ArrowUpFromLine,
+                  "Total Withdrawal",
+                  fmt(withdrawn) + " " + currency,
+                  "Money taken out, from the Trade Journal. Not a trading loss.",
                 ],
               ].map(([Icon, title, v, desc]: any, n) => (
                 <Metric
@@ -1202,7 +1209,6 @@ export default function Terminal({
                   n={n + 1}
                   value={v}
                   detail={desc}
-                  cls={n === 3 ? tone(s.expect) : ""}
                 />
               ))}
             </div>
@@ -1294,6 +1300,17 @@ export default function Terminal({
                       <b>{n}</b>
                     </div>
                   ))}
+                  {[
+                    ["Total Deposit", deposited],
+                    ["Total Withdrawal", withdrawn],
+                  ].map(([k, n]) => (
+                    <div className="pl-pair" key={k}>
+                      <span>{k}</span>
+                      <b>
+                        {fmt(Number(n))} {currency}
+                      </b>
+                    </div>
+                  ))}
                 </div>
                 <Bars big list={frame === "Monthly" ? monthly : daily} />
               </div>
@@ -1379,6 +1396,7 @@ export default function Terminal({
                         "P&L",
                         "Growth",
                         "Result",
+                        "Withdrawal",
                         "Notes",
                         "",
                       ].map((k) => (
@@ -1435,6 +1453,7 @@ export default function Terminal({
                                   : "Breakeven"}
                           </em>
                         </td>
+                        <td>{e.withdrawal ? fmt(e.withdrawal) : "—"}</td>
                         <td className="note">{e.note || "—"}</td>
                         <td>
                           {!admin && (
@@ -1565,11 +1584,13 @@ export default function Terminal({
                     </label>
                     <label>
                       Broker
-                      <input
-                        name="broker"
-                        required
-                        defaultValue={info.broker}
-                      />
+                      <select name="broker" defaultValue={info.broker}>
+                        {unique([info.broker, ...brokers])
+                          .filter(Boolean)
+                          .map((k) => (
+                            <option key={k}>{k}</option>
+                          ))}
+                      </select>
                     </label>
                     <p>Currency · {currency}</p>
                   </Panel>

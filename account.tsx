@@ -56,7 +56,7 @@ export function PasswordForm({ change }: any) {
 const english = [
   [
     "What we collect",
-    "Your name, username, email, phone number, state, broker, account type, currency and how you found us. Also what you add later: trades, notes, MT5 account ID and settings. If you allow notifications, we store the address of that browser.",
+    "Your name, username, email, phone number, state, broker, currency and how you found us. Also what you add later: trades, withdrawals, notes, MT5 account ID and settings. If you allow notifications, we store the address of that browser.",
   ],
   [
     "Why",

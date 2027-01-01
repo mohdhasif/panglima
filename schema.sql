@@ -7,13 +7,14 @@ create table panglima.member(
  info jsonb not null, status text not null default 'verify' check(status in ('verify','pending','active','suspended','rejected')),
  mentor boolean not null default false, since_day date default panglima.today(), reason text default '',
  created timestamptz default now(), version int default 0,
- check(length(trim(info->>'name')) between 2 and 80 and info ?& array['name','username','phone','state','broker','currency','source','kind']),
+ check(length(trim(info->>'name')) between 2 and 80 and info ?& array['name','username','phone','state','broker','currency','source']),
  check(info->>'username' ~ '^[a-zA-Z0-9_]{3,30}$' and info->>'phone' ~ '^\+?[0-9]{8,15}$'));
 create unique index member_email on panglima.member(lower(email));
 create unique index userhandle on panglima.member(lower(info->>'username'));
 create table panglima.entry(id uuid primary key, owner uuid references panglima.member on delete cascade not null,
  day date not null, symbol text not null, side text check(side in ('Buy','Sell','Rest')) not null,
  capital numeric(14,2),balance numeric(14,2),"time" time,rr numeric(12,4),lot numeric(12,4), layers int, pnl numeric(18,2), note text default '',created timestamptz default now(),
+ withdrawal numeric(14,2) constraint entry_withdrawal_check check(withdrawal is null or (withdrawal>0 and side<>'Rest')),
  check(length(note)<=500 and ((side='Rest' and length(trim(note))>0 and pnl is null) or
  (side<>'Rest' and symbol ~ '^[A-Z0-9._/-]{1,20}$' and lot>0 and layers between 1 and 10000 and pnl is not null and lot is not null and layers is not null))));
 create index journal on panglima.entry(owner,day desc,created desc);
@@ -139,7 +140,7 @@ begin
  end if;
  if op='save' and not me.mentor then
  if p->>'side'='Rest' then
-   p:=p - 'capital' - 'balance' - 'pnl' - 'lot' - 'layers' - 'time' - 'rr';
+   p:=p - 'capital' - 'balance' - 'pnl' - 'lot' - 'layers' - 'time' - 'rr' - 'withdrawal';
  else
    if coalesce(p->>'capital','') !~ '^[0-9]{1,12}([.][0-9]{1,2})?$'
       or coalesce(p->>'balance','') !~ '^[0-9]{1,12}([.][0-9]{1,2})?$'
@@ -147,13 +148,15 @@ begin
       or coalesce(p->>'lot','') !~ '^[0-9]{1,8}([.][0-9]{1,4})?$'
       or (p->>'lot')::numeric<=0
       or coalesce(p->>'rr','') !~ '^([0-9]{1,8}([.][0-9]*)?|[.][0-9]+)?$' then raise exception 'Invalid trade amounts';end if;
+   if coalesce(p->>'withdrawal','') !~ '^([0-9]{1,12}([.][0-9]{1,2})?)?$'
+      or coalesce(nullif(p->>'withdrawal','')::numeric,0)>(p->>'balance')::numeric then raise exception 'Invalid trade amounts';end if;
    p:=p || jsonb_build_object('pnl',(p->>'balance')::numeric-(p->>'capital')::numeric);
  end if;
  dt:=(p->>'day')::date;
  if dt>panglima.today() then raise exception 'Future date';end if;
  if exists(select from panglima.entry where owner=u and day=dt and (side='Rest' or p->>'side'='Rest') and id<>(p->>'key')::uuid) then raise exception 'No Trade conflict';end if;
- insert into panglima.entry(id,owner,day,"time",symbol,side,capital,balance,rr,lot,layers,pnl,note) values((p->>'key')::uuid,u,dt,nullif(p->>'time','')::time,upper(p->>'symbol'),p->>'side',(p->>'capital')::numeric,(p->>'balance')::numeric,nullif(p->>'rr','')::numeric,(p->>'lot')::numeric,(p->>'layers')::int,(p->>'pnl')::numeric,p->>'note')
- on conflict(id) do update set day=excluded.day,"time"=excluded."time",symbol=excluded.symbol,side=excluded.side,capital=excluded.capital,balance=excluded.balance,rr=excluded.rr,lot=excluded.lot,layers=excluded.layers,pnl=excluded.pnl,note=excluded.note where panglima.entry.owner=u;
+ insert into panglima.entry(id,owner,day,"time",symbol,side,capital,balance,rr,lot,layers,pnl,note,withdrawal) values((p->>'key')::uuid,u,dt,nullif(p->>'time','')::time,upper(p->>'symbol'),p->>'side',(p->>'capital')::numeric,(p->>'balance')::numeric,nullif(p->>'rr','')::numeric,(p->>'lot')::numeric,(p->>'layers')::int,(p->>'pnl')::numeric,p->>'note',nullif(nullif(p->>'withdrawal','')::numeric,0))
+ on conflict(id) do update set day=excluded.day,"time"=excluded."time",symbol=excluded.symbol,side=excluded.side,capital=excluded.capital,balance=excluded.balance,rr=excluded.rr,lot=excluded.lot,layers=excluded.layers,pnl=excluded.pnl,note=excluded.note,withdrawal=case when p ? 'withdrawal' or excluded.side='Rest' then excluded.withdrawal else panglima.entry.withdrawal end where panglima.entry.owner=u;
  if not found then raise exception 'Not saved';end if;
  if p->>'side'<>'Rest' then perform panglima.performance(u,dt);end if;
  return 'true';

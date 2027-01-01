@@ -78,5 +78,8 @@ export function examples(owner: string) {
         "",
       );
     }
+  // The hosted demo marks the same two trades.
+  rows[4].withdrawal = 150;
+  rows[20].withdrawal = 200;
   return rows;
 }

@@ -18,7 +18,7 @@ try {
   console.log("loaded");
   await p.waitForSelector(".graph");
   await p.screenshot({ path: "desktop.png", fullPage: true });
-  for (const k of ["48", "68.8%", "+1,248.50 USD", "1.87", "-320.75 USD"])
+  for (const k of ["48", "68.8%", "+1,248.50 USD", "350.00 USD", "-320.75 USD"])
     await p
       .locator(".pl-metrics")
       .getByText(k, { exact: true })
@@ -105,8 +105,6 @@ try {
     username: user,
     email: user + "@example.test",
     phone: "0123456789",
-
-    broker: "Test",
   }))
     await p.fill("[name=" + k + "]", v);
   await p.check("[type=checkbox]");

@@ -274,7 +274,8 @@ export function previewApi(
             +p.layers <= 10000 &&
             +p.capital > 0 &&
             +p.balance >= 0 &&
-            [p.capital, p.balance].every((v) =>
+            +(p.withdrawal || 0) <= +p.balance &&
+            [p.capital, p.balance, p.withdrawal || 0].every((v) =>
               /^\d{1,12}(\.\d{1,2})?$/.test(String(v)),
             )
           ))
@@ -290,6 +291,7 @@ export function previewApi(
         layers: rest ? null : +p.layers,
         capital: rest ? null : +p.capital,
         balance: rest ? null : +p.balance,
+        withdrawal: rest ? null : +p.withdrawal || null,
         pnl: rest
           ? null
           : (Math.round(p.balance * 100) - Math.round(p.capital * 100)) / 100,

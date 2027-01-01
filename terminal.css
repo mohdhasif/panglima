@@ -472,12 +472,14 @@ body {
 .pl-metric.m3 {
   grid-column: span 4;
 }
-.pl-metric:is(.m4, .m5) {
-  grid-column: span 5;
+.pl-metric:is(.m4, .m5, .m6) {
   padding-top: 12px;
   padding-bottom: 12px;
 }
-.pl-metric:is(.m4, .m5) > svg:first-child {
+.pl-metric.m5 {
+  grid-column: span 4;
+}
+.pl-metric.m5 > svg:first-child {
   color: #ff263b;
 }
 .pl-metric .mini {
@@ -490,34 +492,22 @@ body {
   z-index: -1;
   opacity: 0.62;
 }
-.pl-metric:is(.m4, .m5) .mini {
+.pl-metric.m5 .mini {
   color: #fa1729;
   opacity: 0.6;
   height: 75%;
 }
-.pl-metric.m4 .mini {
-  opacity: 0.18;
+.pl-metrics.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.pl-metrics.four {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.four .pl-metric {
+.three .pl-metric {
   grid-column: auto;
   align-items: center;
   gap: 10px;
   padding: 18px 12px;
 }
-.four .mini {
-  display: none;
-}
-.four .m1 svg {
+.three .m1 svg {
   color: #19ca91;
-}
-.four .m3 svg {
-  color: #fc3344;
-}
-.four .m4 svg {
-  color: var(--gold);
 }
 .pl-mid {
   grid-template-columns: 1.6fr 1fr;
@@ -786,6 +776,17 @@ body {
 .pl table td {
   height: 54px;
 }
+.pl table :is(th, td) {
+  padding-inline: 7px;
+}
+/* Keeps Edit in reach when long amounts or notes make the table scroll. */
+@media (min-width: 961px) {
+  .pl table :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    background: var(--panel);
+  }
+}
 .pl table em,
 .pl-user em {
   font-style: normal;
@@ -927,8 +928,11 @@ body {
   .pl-pair span {
     font-size: 12px;
   }
-  .pl .pl-metrics.four {
+  .pl .pl-metrics.three {
     grid-template-columns: 1fr 1fr;
+  }
+  .pl .three .m1 {
+    grid-column: span 2;
   }
   .pl-tools {
     gap: 5px;
@@ -1109,8 +1113,12 @@ body {
     padding: 13px 10px;
     align-items: flex-start;
   }
-  .pl .pl-metric.m3 {
+  .pl .pl-metric:is(.m3, .m5),
+  .pl .three .pl-metric.m1 {
     grid-column: span 2;
+  }
+  .pl .three .pl-metric.m3 {
+    grid-column: auto;
   }
   .pl .pl-metric > svg:first-child {
     width: 21px;
@@ -1118,10 +1126,11 @@ body {
   .pl .pl-metric strong {
     font-size: 19px;
   }
-  .pl .pl-metric.m3 strong {
+  .pl .pl-metric:is(.m3, .m5) strong {
     font-size: 23px;
   }
-  .pl .pl-metric.m5 strong {
+  .pl .pl-metric:is(.m4, .m6) strong,
+  .pl .three .pl-metric:is(.m2, .m3) strong {
     font-size: 16px;
   }
   .pl .pl-metric small {

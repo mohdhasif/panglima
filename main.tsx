@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { mayDiscard, useBack } from "./back";
+import { brokers, currencies, sources } from "./options";
 import "./style.css";
 import Contest from "./Contest";
 import Library from "./Library";
@@ -350,13 +351,23 @@ function App() {
       <input name={name} type={type} defaultValue={val} required {...props} />
     </label>
   );
-  const pick = (name: string, label: string, items: string[], def?: string) => (
+  const pick = (
+    name: string,
+    label: string,
+    items: (string | [string, string])[],
+    def?: string,
+  ) => (
     <label>
       {label}
       <select name={name} defaultValue={def}>
-        {items.map((o) => (
-          <option key={o}>{o}</option>
-        ))}
+        {items.map((o) => {
+          const [value, text] = typeof o === "string" ? [o, o] : o;
+          return (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          );
+        })}
       </select>
     </label>
   );
@@ -496,19 +507,9 @@ function App() {
                         "|",
                       ),
                     )}
-                    {field("broker", "Broker")}
-                    {pick("kind", "Account type", ["Demo", "Real"])}
-                    {pick("currency", "Currency", ["USD", "MYR", "EUR", "GBP"])}
-                    {pick("source", "Source", [
-                      "TikTok",
-                      "Facebook",
-                      "Instagram",
-                      "Telegram",
-                      "WhatsApp",
-                      "YouTube",
-                      "Referral",
-                      "Other",
-                    ])}
+                    {pick("broker", "Broker", brokers)}
+                    {pick("currency", "Currency", currencies)}
+                    {pick("source", "Source", sources)}
                     {field("referral", "Referral (optional)", "text", "", {
                       required: false,
                     })}
@@ -659,6 +660,10 @@ function App() {
   function save(e: any) {
     e.preventDefault();
     const x: any = form(e);
+    if (Number(x.withdrawal) > Number(x.balance)) {
+      A("Withdrawal cannot be more than Balance.");
+      return;
+    }
     run(async () => {
       if (modal.action)
         await api("decide", { ...x, id: modal.user.id, status: modal.action });
@@ -1036,6 +1041,18 @@ function App() {
                             "number",
                             modal.layers || 1,
                             { min: 1, max: 10000 },
+                          )}
+                          {field(
+                            "withdrawal",
+                            "Withdrawal (" + me.info.currency + ", optional)",
+                            "number",
+                            modal.withdrawal || "",
+                            {
+                              min: 0,
+                              max: 999999999999.99,
+                              step: 0.01,
+                              required: false,
+                            },
                           )}
                         </>
                       )}

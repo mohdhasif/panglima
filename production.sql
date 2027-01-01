@@ -16,7 +16,7 @@ begin
  if s is null then return new;end if;
  if jsonb_typeof(s)<>'object' then raise exception 'Student details required';end if;
  select jsonb_object_agg(k,trim(s->>k)) into clean
- from unnest(array['name','username','phone','state','broker','currency','source','kind','referral']) k
+ from unnest(array['name','username','phone','state','broker','currency','source','referral']) k
  where nullif(trim(s->>k),'') is not null;
  if clean is null or exists(select from jsonb_each_text(clean) f where length(f.value)>120) then raise exception 'Invalid student details';end if;
  insert into panglima.member(id,email,info,status)

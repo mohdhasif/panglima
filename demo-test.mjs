@@ -9,6 +9,9 @@ try {
   await d.exec(fs.readFileSync("schema.sql", "utf8"));
   await d.exec(fs.readFileSync("demo-db.sql", "utf8"));await d.exec(fs.readFileSync("demo-cohort.sql","utf8"));
   await d.exec(fs.readFileSync("demo-capital.sql","utf8"));
+  const upgrade = fs.readFileSync("migrations/2027-01-02-withdrawal.sql", "utf8");
+  await d.exec(upgrade);
+  await d.exec(upgrade);
   const a = "a".repeat(64),
     b = "b".repeat(64),
     user = "11111111-1111-4111-8111-111111111111",
@@ -34,6 +37,14 @@ try {
   assert.equal(edited.balance,120);
   assert.equal((await call("journal")).rows[0].pnl, 70);
   assert.equal((await call("journal", {}, user, b)).rows[0].pnl, 5.7);
+  for (const withdrawal of ["120.01", "-1", "x", "1.234"])
+    await assert.rejects(call("save", { ...first, key: first.id, capital: 50, balance: 120, withdrawal }));
+  await call("save", { ...first, key: first.id, capital: 50, balance: 120, withdrawal: "30.50" });
+  let paid = (await call("journal")).rows.find((x) => x.id === first.id);
+  assert.deepEqual([paid.withdrawal, paid.pnl], [30.5, 70], "a withdrawal is not a loss");
+  await call("save", { ...first, key: first.id, capital: 50, balance: 120, withdrawal: "" });
+  paid = (await call("journal")).rows.find((x) => x.id === first.id);
+  assert.equal(paid.withdrawal, null);
   await call("remove", { key: first.id });
   assert.equal((await call("journal")).rows.length, 95);
   await call("save", {

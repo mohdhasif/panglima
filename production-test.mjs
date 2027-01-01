@@ -31,7 +31,7 @@ const call = async (user, op, p = {}) =>
   (await as("authenticated", "select public.pang_api($1,$2) d", [op, p], user))[0].d;
 const info = (username, more = {}) => ({
   name: "Test " + username, username, phone: "0123456789", state: "Selangor",
-  broker: "Demo", currency: "USD", source: "Other", kind: "Demo", referral: "", ...more,
+  broker: "Demo", currency: "USD", source: "Other", referral: "", ...more,
 });
 const signup = async (username, student = info(username)) =>
   (await as("supabase_auth_admin",
@@ -46,13 +46,13 @@ const trade = (more = {}) => ({
 
 // Signup and email confirmation
 const boss = await signup("boss");
-const a = await signup("alya", info("alya", { mentor: true, status: "active", extra: "x" }));
+const a = await signup("alya", info("alya", { mentor: true, status: "active", extra: "x", kind: "Real" }));
 const b = await signup("badrul");
 let me = await call(a, "me");
 assert.equal(me.status, "verify");
 assert.equal(me.mentor, false, "metadata cannot grant mentor access");
 assert.equal(me.email, "alya@example.test");
-for (const k of ["mentor", "status", "extra", "referral"]) assert.ok(!(k in me.info), k);
+for (const k of ["mentor", "status", "extra", "kind", "referral"]) assert.ok(!(k in me.info), k);
 const users = async () => (await db.query("select count(*)::int n from auth.users")).rows[0].n;
 await assert.rejects(signup("other", info("ALYA")), /userhandle/, "username is unique");
 await assert.rejects(signup("nophone", info("nophone", { phone: "" })));
@@ -86,6 +86,22 @@ await call(a, "save", { ...t1, time: "09:05", balance: "80", rr: "" });
 assert.deepEqual([row.time, row.balance, row.rr, row.pnl], ["09:05", 80, null, -20]);
 for (const bad of [{ rr: "NaN" }, { rr: "-1" }, { capital: "0" }, { time: "99:00" }, { day: "2999-01-01" }])
   await assert.rejects(call(a, "save", trade({ day, ...bad })), JSON.stringify(bad));
+
+// Withdrawals are optional, limited to the balance, and never change P&L
+for (const withdrawal of ["80.01", "-1", "x", "1.234"])
+  await assert.rejects(call(a, "save", { ...t1, balance: "80", withdrawal }), /Invalid trade amounts|invalid input/, withdrawal);
+const withdrawn = async (more) => {
+  await call(a, "save", { ...t1, time: "09:05", balance: "80", rr: "", ...more });
+  const [x] = (await call(a, "journal")).rows;
+  return [x.withdrawal, x.pnl];
+};
+assert.deepEqual(await withdrawn({ withdrawal: "30.50" }), [30.5, -20]);
+assert.deepEqual(await withdrawn({}), [30.5, -20], "an app version without the field keeps it");
+assert.deepEqual(await withdrawn({ withdrawal: "0" }), [null, -20]);
+await call(a, "save", { key: crypto.randomUUID(), day: "2026-01-02", side: "Rest", symbol: "", note: "Holiday", withdrawal: "5" });
+const holiday = (await call(a, "journal")).rows.find((x) => x.side === "Rest");
+assert.equal(holiday.withdrawal, null);
+await call(a, "remove", { key: holiday.id });
 
 // One student cannot reach another student's data
 await assert.rejects(call(b, "save", { ...t1, balance: "999" }), /Not saved/);
