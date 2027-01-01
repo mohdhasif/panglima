@@ -357,8 +357,14 @@ function App() {
       </button>
     </div>
   );
-  const logout = async () => {
-    if (db) { await clearPush(api); await db.auth.signOut(); }
+  const logout = async (everywhere: any = false) => {
+    if (db) {
+      // A slow connection must not hold up signing out.
+      await Promise.race([clearPush(api), new Promise((r) => setTimeout(r, 3000))]);
+      if (everywhere === true) await db.auth.signOut();
+      // "local" always removes this device's session, even without a connection.
+      await db.auth.signOut({ scope: "local" });
+    }
     session("");
   };
   // Signing in again proves the current password; the session stays the same.
@@ -405,7 +411,7 @@ function App() {
                 })
               : await db!.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      if (tab === "reset") await logout();
+      if (tab === "reset") await logout(true);
       if (tab !== "home") {
         go("home");
         G(

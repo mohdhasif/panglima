@@ -196,6 +196,14 @@ body {
   color: #33d68f;
   font-size: 11px;
 }
+/* Wide screens sign out from the account menu, which phones do not show. */
+.pl .pl-signout {
+  display: none;
+}
+.pl .pl-signout svg {
+  width: 20px;
+  margin-inline: 4px 5px;
+}
 .pl .demo {
   border: 0;
   padding: 0;
@@ -942,7 +950,8 @@ body {
     width: 218px;
     box-shadow: 10px 0 55px #000b;
   }
-  .pl .pl-screen {
+  .pl .pl-screen,
+  .pl .pl-screen:hover {
     display: block;
     position: fixed;
     inset: 0;
@@ -955,6 +964,9 @@ body {
   }
   .pl .pl-title {
     display: none;
+  }
+  .pl .pl-signout {
+    display: flex;
   }
   .pl .pl-mobile {
     display: block;

@@ -801,6 +801,10 @@ export default function Terminal({
               </small>
             </div>
           </button>
+          <button className="pl-signout" onClick={logout}>
+            <LogOut />
+            Sign out
+          </button>
         </div>
       </aside>
       {side && (
