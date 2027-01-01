@@ -46,7 +46,12 @@ export default async function handler(req, res) {
       "https://avckysyinlnefzdhnfpg.supabase.co/functions/v1/panglima-demo-bridge",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-panglima-key": key },
+        // Run next to the database in Sydney, like this function (see vercel.json).
+        headers: {
+          "Content-Type": "application/json",
+          "x-panglima-key": key,
+          "x-region": "ap-southeast-2",
+        },
         body: JSON.stringify({ sid, op, actor: id, p }),
         signal: AbortSignal.timeout(15000),
       },

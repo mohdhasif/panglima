@@ -259,10 +259,15 @@ function App() {
     };
     (async () => {
       const key = id + ":" + rev;
-      const m =
-        meCache.current?.key === key
-          ? meCache.current.m
-          : await api("me");
+      const known = meCache.current?.key === key ? meCache.current.m : null;
+      const journal = () =>
+        api("journal", { id: chosen?.id, page: 0, full: true });
+      // A returning student's journal is requested together with the profile.
+      const early =
+        !known && tab === "home" && (chosen || localStorage.getItem("pl-home") === id)
+          ? journal().catch(() => null)
+          : null;
+      const m = known ?? (await api("me"));
       meCache.current = { key, m };
       if (!live) return;
       M(m);
@@ -277,13 +282,10 @@ function App() {
         return;
       }
       if (tab === "home") {
-        const feed = await api("journal", {
-          id: chosen?.id,
-          page: 0,
-          full: true,
-        });
+        const feed = (await early) ?? (await journal());
         if (!live) return;
         D(feed);
+        if (!m.mentor) localStorage.setItem("pl-home", id);
         loaded();
       } else {
         if (["contest", "library", "password"].includes(tab)) return loaded();
