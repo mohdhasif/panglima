@@ -38,6 +38,11 @@ create table if not exists panglima.contest_upload(
  scope text primary key, token uuid not null, content text not null check(length(content)<=128000),
  updated timestamptz not null default now()
 );
+-- The live leaderboard is shared for 25 seconds, and the poster key is stored, so
+-- a student's refresh does not recount every trade or hash every poster.
+alter table panglima.contest add column if not exists board_cache jsonb;
+alter table panglima.contest add column if not exists board_at timestamptz;
+alter table panglima.contest add column if not exists poster_key text generated always as (case when picture<>'' then md5(picture) end) stored;
 alter table panglima.contest_upload enable row level security;
 revoke all on panglima.contest_upload from public,anon,authenticated,service_role;
 
@@ -45,6 +50,7 @@ create or replace function panglima.contests(ws_key text,manager boolean,p jsonb
 declare
  c panglima.contest; action text:=coalesce(p->>'action','list'); d date:=panglima.today();
  cid uuid; board jsonb; output jsonb:='[]'; ev text; awards jsonb; chosen jsonb; recipients text[]; poster text;
+ shared boolean:=ws_key='production' and action='list';
 begin
  if action='poster' then
    return (select jsonb_build_object('picture',picture) from panglima.contest where scope=ws_key and id=(p->>'id')::uuid);
@@ -86,13 +92,17 @@ begin
    if not found then raise exception 'Contest unavailable';end if;
    if action='delete' then delete from panglima.contest where id=cid;
    elsif action='edit' then
-    update panglima.contest set title=trim(p->>'title'),category=p->>'category',prize=trim(awards->>0),prizes=awards,rules=trim(p->>'rules'),picture=case when p->>'keepPoster'='true' then c.picture else poster end,starts=(p->>'starts')::date,ends=(p->>'ends')::date,minimum=(p->>'minimum')::int where id=cid;
+    update panglima.contest set title=trim(p->>'title'),category=p->>'category',prize=trim(awards->>0),prizes=awards,rules=trim(p->>'rules'),picture=case when p->>'keepPoster'='true' then c.picture else poster end,starts=(p->>'starts')::date,ends=(p->>'ends')::date,minimum=(p->>'minimum')::int,board_cache=null where id=cid;
    elsif action<>'finish' or d<=c.ends then raise exception 'Invalid action';end if;
   end if;
  end if;
  for c in select * from panglima.contest where scope=ws_key order by (result is not null),created desc limit 40 loop
   awards:=coalesce(c.prizes,jsonb_build_array(c.prize));
-  if c.result is null then
+  c.picture:='';
+  -- While one request recounts, the others keep the previous leaderboard.
+  if c.result is null and shared and c.board_cache is not null and (c.board_at>now()-interval '25 seconds' or not pg_try_advisory_xact_lock(hashtext('panglima.board.'||c.id))) then
+   board:=c.board_cache;
+  elsif c.result is null then
    with stats as (
     select person,handle,count(*) as trades,
     case c.category
@@ -119,10 +129,13 @@ begin
     ev:='contest_won';
    end if;
    board:=coalesce((select jsonb_agg(x-'person') from jsonb_array_elements(board)x),'[]');
+   if shared then
+    update panglima.contest set board_cache=board,board_at=now() where id=c.id and result is null and (category,starts,ends,minimum)=(c.category,c.starts,c.ends,c.minimum);
+   end if;
   else board:=c.result->'board';end if;
-  output:=output||jsonb_build_array((to_jsonb(c)-'scope'-'result'-'picture')||jsonb_build_object('winner',c.result->'winner','board',board,
+  output:=output||jsonb_build_array((to_jsonb(c)-'scope'-'result'-'picture'-'board_cache'-'board_at'-'poster_key')||jsonb_build_object('winner',c.result->'winner','board',board,
   'prizes',awards,'winners',coalesce(c.result->'winners',case when c.result is null then '[]'::jsonb else jsonb_build_array(c.result->'winner') end),
-  'posterKey',case when c.picture<>'' then md5(c.picture) end));
+  'posterKey',c.poster_key));
  end loop;
  if ev is not null then if ws_key='production' then
    perform panglima.enqueue(m.id,ev,cid::text) from panglima.member m where m.status='active' and not m.mentor and (recipients is null or m.id::text=any(recipients));

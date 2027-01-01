@@ -58,6 +58,7 @@ const fmt = (n: number) =>
     }),
   signed = (n: number) => (n > 0 ? "+" : "") + fmt(n);
 const form = (e: any) => Object.fromEntries(new FormData(e.currentTarget));
+const loadError = "Unable to load data. Refresh to retry.";
 
 const states: any = {
   verify: "Verify email",
@@ -150,6 +151,9 @@ function App() {
   const signedIn = React.useRef("");
   // Profile for the current user and reload counter; reused across tab changes.
   const meCache = React.useRef<{ key: string; m: any } | null>(null);
+  // What the loaded data belongs to, and when an active account last loaded.
+  const shown = React.useRef("");
+  const loadedAt = React.useRef(0);
   const mentor = me?.mentor,
     who = chosen || me;
   function go(k: string, c: any = null) {
@@ -247,6 +251,12 @@ function App() {
   E(() => {
     if (!id) return;
     let live = true;
+    const view = JSON.stringify([id, tab, page, filter, chosen?.id]);
+    const loaded = () => {
+      shown.current = view;
+      loadedAt.current = Date.now();
+      A((x) => (x === loadError ? "" : x));
+    };
     (async () => {
       const key = id + ":" + rev;
       const m =
@@ -256,7 +266,12 @@ function App() {
       meCache.current = { key, m };
       if (!live) return;
       M(m);
-      if (m.status !== "active") return;
+      if (m.status !== "active") {
+        // Keep checking on every return to the tab until access is granted.
+        loaded();
+        loadedAt.current = 0;
+        return;
+      }
       if (m.mentor && tab === "home" && !chosen) {
         go("members");
         return;
@@ -267,16 +282,22 @@ function App() {
           page: 0,
           full: true,
         });
-        if (live) D(feed);
+        if (!live) return;
+        D(feed);
+        loaded();
       } else {
-        if (["contest", "library", "password"].includes(tab)) return;
+        if (["contest", "library", "password"].includes(tab)) return loaded();
         const res = await api(tab, { ...filter, page });
-        if (live) D(res);
+        if (!live) return;
+        D(res);
+        loaded();
       }
     })().catch(() => {
       if (live) {
-        D(null);
-        A("Unable to load data. Refresh to retry.");
+        // A failed refresh keeps the data on screen; only a new view is emptied.
+        if (shown.current !== view) D(null);
+        loadedAt.current = 0;
+        A(loadError);
       }
     });
     return () => {
@@ -286,7 +307,8 @@ function App() {
   E(() => {
     if ((!cloud && !db) || !id) return;
     const update = () => {
-      if (!document.hidden) V((v) => v + 1);
+      if (!document.hidden && Date.now() - loadedAt.current > 60000)
+        V((v) => v + 1);
     };
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
@@ -511,7 +533,7 @@ function App() {
         </section>
       </div>
     );
-  if (!me || (tab === "home" && me.status === "active" && !data && !err))
+  if (!me || (tab === "home" && me.status === "active" && !data))
     return (
       <div className="auth">
         <Brand />
@@ -830,7 +852,12 @@ function App() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    const x = form(e);
+                    const x: any = form(e);
+                    if (+x.reminder >= +x.warning || +x.warning >= +x.blockday) {
+                      G("");
+                      A("Reminder must be lower than Warning, and Warning lower than Block.");
+                      return;
+                    }
                     run(async () => {
                       await api("rules", {
                         ...x,
