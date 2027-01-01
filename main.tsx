@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { mayDiscard, useBack } from "./back";
+import { setLang, t } from "./i18n";
 import { brokers, currencies, sources } from "./options";
 import "./style.css";
 import Contest from "./Contest";
@@ -30,7 +31,7 @@ import { LibraryBig } from "lucide-react";
 import "./trade-summary.css";
 import "./notices.css";
 import Terminal from "./Terminal";
-import { PushControl, inactiveText, clearPush } from "./notices";
+import { PushControl, inactiveText, clearPush, eventLabel } from "./notices";
 import { PasswordForm, PrivacyNotice } from "./account";
 import "./terminal.css";
 import { previewApi } from "./preview";
@@ -99,24 +100,24 @@ function TradeSummary({ values, currency }: any) {
   return (
     <div className="trade-summary" aria-live="polite">
       <span>
-        Total Lot<strong>{total}</strong>
+        {t("Total Lot")}<strong>{total}</strong>
       </span>
       <span>
-        Net P&L ({currency})<strong>{ready ? signed(diff / 100) : "—"}</strong>
+        {t("Net P&L")} ({currency})<strong>{ready ? signed(diff / 100) : "—"}</strong>
       </span>
       <span>
-        Growth
+        {t("Growth")}
         <strong>{ready ? signed((diff * 100) / start) + "%" : "—"}</strong>
       </span>
       <span>
-        Result
+        {t("Result")}
         <strong
           style={{
             color:
               ready && diff ? (diff > 0 ? "#21dda3" : "#ff6b77") : undefined,
           }}
         >
-          {ready ? (diff > 0 ? "Win" : diff < 0 ? "Loss" : "Breakeven") : "—"}
+          {ready ? (diff > 0 ? t("Win") : diff < 0 ? t("Loss") : t("Breakeven")) : "—"}
         </strong>
       </span>
     </div>
@@ -150,6 +151,16 @@ function App() {
   // What the loaded data belongs to, and when an active account last loaded.
   const shown = React.useRef("");
   const loadedAt = React.useRef(0);
+  // The account decides the language. Before signing in, the last one used on
+  // this device applies; English is the default.
+  const lang = me
+    ? me.info.language === "ms" ? "ms" : "en"
+    : localStorage.getItem("pl-lang") === "ms" ? "ms" : "en";
+  setLang(lang);
+  E(() => {
+    document.documentElement.lang = lang;
+    if (me) localStorage.setItem("pl-lang", lang);
+  }, [lang, !me]);
   const mentor = me?.mentor,
     who = chosen || me;
   // True while a form holds input that has not been submitted.
@@ -162,11 +173,13 @@ function App() {
     A("");
   };
   useBack(!id && !["home", "reset"].includes(tab), () => go("home"), () => typed.current);
+  // A mentor steps back from a student to the list, then to the dashboard.
   useBack(
-    !!id && !!mentor && tab !== "members" && (tab !== "home" || !!chosen),
-    () => go("members"),
+    !!id && !!mentor && tab !== "overall" && (tab !== "home" || !!chosen),
+    () => go("overall"),
     () => typed.current,
   );
+  useBack(!!id && !!mentor && !!chosen, () => go("members"));
   useBack(open, () => O(false));
   useBack(!!modal, closeModal, () => typed.current);
   function go(k: string, c: any = null) {
@@ -292,7 +305,7 @@ function App() {
         return;
       }
       if (m.mentor && tab === "home" && !chosen) {
-        go("members");
+        go("overall");
         return;
       }
       if (tab === "home") {
@@ -333,6 +346,12 @@ function App() {
     H(null);
     V((x) => x + 1);
   }
+  async function changeLanguage(language: string) {
+    await api("language", { language });
+    const m = { ...me, info: { ...me.info, language } };
+    if (meCache.current) meCache.current.m = m;
+    M(m);
+  }
   const field = (
     name: string,
     label: string,
@@ -341,7 +360,7 @@ function App() {
     props: any = {},
   ) => (
     <label>
-      {label}
+      {t(label)}
       <input name={name} type={type} defaultValue={val} required {...props} />
     </label>
   );
@@ -352,13 +371,13 @@ function App() {
     def?: string,
   ) => (
     <label>
-      {label}
+      {t(label)}
       <select name={name} defaultValue={def}>
         {items.map((o) => {
           const [value, text] = typeof o === "string" ? [o, o] : o;
           return (
             <option key={value} value={value}>
-              {text}
+              {t(text)}
             </option>
           );
         })}
@@ -367,17 +386,17 @@ function App() {
   );
   const demos = demo && (
     <div className="demo">
-      <b>DEMO</b>
-      {preview && <small>{"Use fictional details only."}</small>}
-      <button onClick={() => session(student)}>{"Student"}</button>
-      <button onClick={() => session(admin)}>Admin</button>
+      <b>{t("DEMO")}</b>
+      {preview && <small>{t("Use fictional details only.")}</small>}
+      <button onClick={() => session(student)}>{t("Student")}</button>
+      <button onClick={() => session(admin)}>{t("Admin")}</button>
       <button
         onClick={() => {
           session("");
           go("signup");
         }}
       >
-        {"Sign up"}
+        {t("Sign up")}
       </button>
     </div>
   );
@@ -401,7 +420,7 @@ function App() {
     const { error } = await db!.auth.updateUser({ password: next });
     if (error) throw error;
   };
-  const alert = err && <p role="alert">{err}</p>;
+  const alert = err && <p role="alert">{t(err)}</p>;
   const signup = tab === "signup";
   async function auth(e: any) {
     e.preventDefault();
@@ -447,7 +466,7 @@ function App() {
     });
   }
   if (!demo && !db)
-    return <p>Production access requires a Panglima database.</p>;
+    return <p>{t("Production access requires a Panglima database.")}</p>;
   if (!id)
     return (
       <div className="auth">
@@ -457,22 +476,22 @@ function App() {
         <section>
           <h1>
             {signup
-              ? "Student registration"
+              ? t("Student registration")
               : tab === "forgot" || tab === "reset"
-                ? "Reset password"
+                ? t("Reset password")
                 : tab === "resend"
-                  ? "Resend confirmation"
-                  : "Sign in"}
+                  ? t("Resend confirmation")
+                  : t("Sign in")}
           </h1>
           {demos}
           {demo && (
             <p>
               {
-                "Use fictional information only. Online demo data is stored for up to seven days. No email will be sent."
+                t("Use fictional information only. Online demo data is stored for up to seven days. No email will be sent.")
               }
             </p>
           )}
-          {msg && <p>{msg}</p>}
+          {msg && <p>{t(msg)}</p>}
           {(!demo || signup) && (
             <form
               key={tab}
@@ -523,16 +542,16 @@ function App() {
                 <label>
                   <input type="checkbox" required />
                   {demo
-                    ? "I agree that my mentor can review my profile and journal."
-                    : "I have read the privacy notice and agree that my mentor can review my profile and journal."}
+                    ? t("I agree that my mentor can review my profile and journal.")
+                    : t("I have read the privacy notice and agree that my mentor can review my profile and journal.")}
                 </label>
               )}
               <button className="primary" disabled={busy}>
                 {signup
-                  ? "Submit application"
+                  ? t("Submit application")
                   : tab === "home"
-                    ? "Sign in"
-                    : "Continue"}
+                    ? t("Sign in")
+                    : t("Continue")}
               </button>
             </form>
           )}
@@ -547,25 +566,25 @@ function App() {
                   : go(signup || tab !== "home" ? "home" : "signup")
               }
             >
-              {tab === "home" ? "Register" : "Back"}
+              {tab === "home" ? t("Register") : t("Back")}
             </button>
             {!demo && tab === "home" && (
               <>
                 <button onClick={() => go("forgot")}>
-                  {"Forgot password"}
+                  {t("Forgot password")}
                 </button>
-                <button onClick={() => go("resend")}>{"Resend email"}</button>
+                <button onClick={() => go("resend")}>{t("Resend email")}</button>
               </>
             )}
           </footer>
         </section>
       </div>
     );
-  if (!me || (tab === "home" && me.status === "active" && !data))
+  if (!me || (["home", "overall"].includes(tab) && me.status === "active" && !data))
     return (
       <div className="auth">
         <Brand />
-        {alert || <p>{"Loading journal…"}</p>}
+        {alert || <p>{t("Loading journal…")}</p>}
         {err && (
           <button
             onClick={() => {
@@ -573,11 +592,11 @@ function App() {
               reload();
             }}
           >
-            Retry
+            {t("Retry")}
           </button>
         )}
         {demos}
-        <button onClick={logout}>{"Exit"}</button>
+        <button onClick={logout}>{t("Exit")}</button>
       </div>
     );
   if (me.status !== "active")
@@ -586,16 +605,16 @@ function App() {
         <Brand />
         <section>
           <ShieldCheck />
-          <h1>{states[me.status]}</h1>
+          <h1>{t(states[me.status])}</h1>
           <p>
             {me.info.name} · {me.email}
           </p>
           <p>
             {me.status === "verify"
-              ? "Application received. Verify your email for mentor review."
+              ? t("Application received. Verify your email for mentor review.")
               : me.status === "pending"
-                ? "Your mentor will review the application."
-                : me.reason + " · " + "Contact your mentor for review."}
+                ? t("Your mentor will review the application.")
+                : t(me.reason) + " · " + t("Contact your mentor for review.")}
           </p>
           {demo && me.status === "verify" && (
             <button
@@ -607,13 +626,13 @@ function App() {
                 })
               }
             >
-              {"Simulate email verification"}
+              {t("Simulate email verification")}
             </button>
           )}
           {alert}
           <footer>
-            <button onClick={reload}>{"Refresh"}</button>
-            <button onClick={logout}>{"Exit"}</button>
+            <button onClick={reload}>{t("Refresh")}</button>
+            <button onClick={logout}>{t("Exit")}</button>
           </footer>
           {demos}
         </section>
@@ -624,6 +643,7 @@ function App() {
     members = tab === "members";
   const nav: any[] = mentor
     ? [
+        ["overall", LayoutDashboard, "Dashboard"],
         ["members", Users, "Students"],
         ["contest", Trophy, "Contest"],
         ["library", LibraryBig, "Library"],
@@ -699,8 +719,8 @@ function App() {
       {showInactive && (
         <div className="popup-backdrop">
           <section className="popup" role="dialog" aria-modal="true" aria-labelledby="inactive-title">
-            <h2 id="inactive-title">{"Suspended for inactivity"}</h2>
-            <p>{`These students had no trade for ${me.blockday} days and were blocked:`}</p>
+            <h2 id="inactive-title">{t("Suspended for inactivity")}</h2>
+            <p>{t("These students had no trade for {n} days and were blocked:", { n: me.blockday })}</p>
             <ul>
               {newInactive.map((x: any) => (
                 <li key={x.id}>
@@ -709,14 +729,18 @@ function App() {
               ))}
             </ul>
             <button className="primary" onClick={closeInactive}>
-              {"Close"}
+              {t("Close")}
             </button>
           </section>
         </div>
       )}
-      {tab === "home" && (!mentor || chosen) ? (
+      {tab === "overall" || (tab === "home" && (!mentor || chosen)) ? (
         <Terminal
           key={who.id}
+          students={tab === "overall" ? data?.members || [] : null}
+          links={nav.slice(1).map(([k, Icon, title]) => ({ k, Icon, title, open: () => go(k) }))}
+          language={chosen ? "" : lang}
+          changeLanguage={changeLanguage}
           cloud={cloud}
           live={!!db}
           changePassword={changePassword}
@@ -737,7 +761,7 @@ function App() {
         <div className="shell">
           <aside className={open ? "open" : ""}>
             <Brand />
-            <small>{mentor ? "MENTOR" : "STUDENT"}</small>
+            <small>{mentor ? t("MENTOR") : t("STUDENT")}</small>
             {mentor && <PushControl api={api} cloud={cloud} />}
             {nav.map(([k, Icon, title]) => (
               <button
@@ -748,14 +772,14 @@ function App() {
                 }
               >
                 <Icon />
-                {title}
+                {t(title)}
               </button>
             ))}
             <div className="bottom">
               {demos}
               <button onClick={logout}>
                 <LogOut />
-                {"Sign out"}
+                {t("Sign out")}
               </button>
             </div>
           </aside>
@@ -771,7 +795,7 @@ function App() {
               <button className="hamb" onClick={() => O(!open)}>
                 {open ? <X /> : <Menu />}
               </button>
-              <span>{nav.find((a) => a[0] === tab)?.[2]}</span>
+              <span>{nav.find((a) => a[0] === tab)?.[2] && t(nav.find((a) => a[0] === tab)[2])}</span>
               <div className="right">
                 <CalendarDays />
                 {me.today}
@@ -783,7 +807,7 @@ function App() {
             {tab==="contest" && <Contest api={api} manager demo={demo}/>}
             {tab === "password" && (
               <section>
-                <h2>{"Change password"}</h2>
+                <h2>{t("Change password")}</h2>
                 <PasswordForm change={changePassword} />
                 <PrivacyNotice />
               </section>
@@ -792,8 +816,8 @@ function App() {
             {members && (
               <>
                 <div className="row">
-                  <h1>{"Student monitoring"}</h1>
-                  <button onClick={reload}>{"Refresh"}</button>
+                  <h1>{t("Student monitoring")}</h1>
+                  <button onClick={reload}>{t("Refresh")}</button>
                 </div>
                 <section>
                   <form
@@ -808,43 +832,44 @@ function App() {
                   >
                     <input
                       name="q"
-                      placeholder={"Name, email, state, broker"}
+                      placeholder={t("Name, email, state, broker")}
                     />
                     <select name="status">
-                      <option value="">{"All statuses"}</option>
+                      <option value="">{t("All statuses")}</option>
                       {Object.keys(states).map((k) => (
                         <option key={k} value={k}>
-                          {states[k]}
+                          {t(states[k])}
                         </option>
                       ))}
                     </select>
                     <select name="bucket">
-                      <option value="">{"All trades"}</option>
+                      <option value="">{t("All trades")}</option>
                       {["0-0", "1-7", "8-15", "16-35", "36"].map((x) => (
                         <option key={x} value={x}>
                           {x === "36" ? "36+" : x}
                         </option>
                       ))}
                     </select>
-                    <button className="primary">{"Filter"}</button>
+                    <button className="primary">{t("Filter")}</button>
                   </form>
                   {Array.isArray(data) &&
                     data.slice(0, 25).map((u: any) => (
                       <article key={u.id}>
                         <div>
                           <h3>
-                            {u.info.name} <em>{states[u.status]}</em>
+                            {u.info.name} <em>{t(states[u.status])}</em>
                           </h3>
                           <span>
                             {u.email} · {u.info.state} · {u.info.broker}
                           </span>
                           <p>
-                            {u.total} trade · {u.gap} {"days inactive"}
+                            {t(u.total === 1 ? "{n} trade" : "{n} trades", { n: u.total })} ·{" "}
+                            {t(u.gap === 1 ? "{n} day inactive" : "{n} days inactive", { n: u.gap })}
                           </p>
                         </div>
                         <div className="actions">
                           <button onClick={() => go("home", u)}>
-                            {"View"}
+                            {t("View")}
                           </button>
                           {u.status !== "verify" &&
                             (u.status === "active"
@@ -859,26 +884,26 @@ function App() {
                                 onClick={() => H({ user: u, action: k })}
                               >
                                 {k === "active"
-                                  ? "Approve"
+                                  ? t("Approve")
                                   : k === "rejected"
-                                    ? "Reject"
-                                    : "Suspend"}
+                                    ? t("Reject")
+                                    : t("Suspend")}
                               </button>
                             ))}
                         </div>
                       </article>
                     ))}
-                  {!data?.length && <p>{"No students."}</p>}
+                  {!data?.length && <p>{t("No students.")}</p>}
                   {pager(data?.length || 0)}
                 </section>
               </>
             )}
             {tab === "inbox" && (
               <section>
-                <h2>{"Notification preview"}</h2>
+                <h2>{t("Notification preview")}</h2>
                 {data?.map((x: any) => (
                   <article key={x.id}>
-                    <b>{x.event}</b>
+                    <b>{t(eventLabel(x.event))}</b>
                     <span>{x.recipient}</span>
                     {x.created.slice(0, 16)}
                   </article>
@@ -887,7 +912,7 @@ function App() {
             )}
             {tab === "rules" && data && (
               <section>
-                <h2>{"Inactivity rules"}</h2>
+                <h2>{t("Inactivity rules")}</h2>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -927,7 +952,7 @@ function App() {
                       name="weekdays"
                       defaultChecked={data.weekdays}
                     />
-                    {"Monday to Friday only"}
+                    {t("Monday to Friday only")}
                   </label>
                   <label>
                     <input
@@ -935,12 +960,12 @@ function App() {
                       name="rest"
                       defaultChecked={data.rest}
                     />
-                    {"Count No Trade Day as active"}
+                    {t("Count No Trade Day as active")}
                   </label>
                   <button className="primary" disabled={busy}>
-                    {"Save"}
+                    {t("Save")}
                   </button>
-                  {msg}
+                  {t(msg)}
                 </form>
               </section>
             )}
@@ -953,15 +978,15 @@ function App() {
             <div className="row">
               <h2>
                 {modal.action
-                  ? states[modal.action] + " · " + modal.user.info.name
+                  ? t(states[modal.action]) + " · " + modal.user.info.name
                   : modal.remove
-                    ? "Remove entry?"
+                    ? t("Remove entry?")
                     : rest
-                      ? "No Trade Day"
-                      : "Trade entry"}
+                      ? t("No Trade Day")
+                      : t("Trade entry")}
               </h2>
               <button
-                aria-label="Close"
+                aria-label={t("Close")}
                 onClick={() => mayDiscard(typed.current) && closeModal()}
               >
                 <X />
@@ -976,7 +1001,7 @@ function App() {
               }}
             >
               {rest && !me.restActive && (
-                <p>{"This note does not count as trading activity."}</p>
+                <p>{t("This note does not count as trading activity.")}</p>
               )}
               {modal.action ? (
                 <>
@@ -1003,14 +1028,14 @@ function App() {
                           {field("time", "Time", "time", modal.time || "12:00")}
                           {field(
                             "capital",
-                            "Capital (" + me.info.currency + ")",
+                            t("Capital") + " (" + me.info.currency + ")",
                             "number",
                             modal.capital,
                             { min: 0.01, max: 999999999999.99, step: 0.01 },
                           )}
                           {field(
                             "balance",
-                            "Balance (" + me.info.currency + ")",
+                            t("Balance") + " (" + me.info.currency + ")",
                             "number",
                             modal.balance,
                             { min: 0, max: 999999999999.99, step: 0.01 },
@@ -1038,7 +1063,7 @@ function App() {
                           )}
                           {field(
                             "withdrawal",
-                            "Withdrawal (" + me.info.currency + ", optional)",
+                            t("Withdrawal") + " (" + me.info.currency + ", " + t("optional") + ")",
                             "number",
                             modal.withdrawal || "",
                             {
@@ -1076,11 +1101,11 @@ function App() {
                     type="button"
                     onClick={() => H({ ...modal, remove: true })}
                   >
-                    {"Remove"}
+                    {t("Remove")}
                   </button>
                 )}
                 <button className="primary" disabled={busy}>
-                  {"Confirm"}
+                  {t("Confirm")}
                 </button>
               </footer>
             </form>

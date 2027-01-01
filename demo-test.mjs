@@ -12,6 +12,9 @@ try {
   const upgrade = fs.readFileSync("migrations/2027-01-02-withdrawal.sql", "utf8");
   await d.exec(upgrade);
   await d.exec(upgrade);
+  const combined = fs.readFileSync("migrations/2027-01-03-overall-language.sql", "utf8");
+  await d.exec(combined);
+  await d.exec(combined);
   const a = "a".repeat(64),
     b = "b".repeat(64),
     user = "11111111-1111-4111-8111-111111111111",
@@ -27,6 +30,19 @@ try {
     ).rows[0].payload;
   for (const sid of [a, b]) await call("me", {}, user, sid);
   assert.equal((await call("journal")).rows.length, 96);
+  // The combined dashboard is for the mentor and stays inside one workspace.
+  await assert.rejects(call("overall"));
+  const all = await call("overall", {}, admin);
+  assert.equal(all.members.length, 6);
+  assert.equal(all.rows.filter((r) => r.owner === user).length, 96);
+  let each = 0;
+  for (const m of all.members) each += (await call("journal", { id: m.id }, admin)).rows.length;
+  assert.equal(all.rows.length, each, "every student's rows, once");
+  await call("language", { language: "ms" });
+  assert.equal((await call("me")).info.language, "ms");
+  assert.equal((await call("me", {}, admin)).info.language, undefined, "each account has its own");
+  assert.equal((await call("me", {}, user, b)).info.language, undefined);
+  await assert.rejects(call("language", { language: "fr" }));
   const first = (await call("journal")).rows[0];
   for (const [capital,balance] of [[0,1],[50,-1],[null,30],[20,1.234]]) {
     await assert.rejects(call("save",{...first,key:first.id,capital,balance}));

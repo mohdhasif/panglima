@@ -1,3 +1,4 @@
+import { language, t } from "./i18n";
 import React, { useState as S } from "react";
 
 // Changes the password of the signed-in user. "change" checks the current one.
@@ -30,7 +31,7 @@ export function PasswordForm({ change }: any) {
   }
   const input = (name: string, label: string, autoComplete: string) => (
     <label>
-      {label}
+      {t(label)}
       <input
         name={name}
         type="password"
@@ -46,9 +47,9 @@ export function PasswordForm({ change }: any) {
       {input("next", "New password", "new-password")}
       {input("again", "Confirm new password", "new-password")}
       <button className="primary cta" disabled={busy}>
-        Change password
+        {t("Change password")}
       </button>
-      <p role="status">{note}</p>
+      <p role="status">{t(note)}</p>
     </form>
   );
 }
@@ -74,7 +75,7 @@ const english = [
 const malay = [
   [
     "Data yang kami kumpul",
-    "Nama, nama pengguna, emel, nombor telefon, negeri, broker, jenis akaun, mata wang dan cara anda mengenali kami. Termasuk juga maklumat yang anda tambah kemudian: dagangan, nota, ID akaun MT5 dan tetapan. Jika anda benarkan notifikasi, kami simpan alamat pelayar tersebut.",
+    "Nama, nama pengguna, emel, nombor telefon, negeri, broker, mata wang dan cara anda mengenali kami. Termasuk juga maklumat yang anda tambah kemudian: dagangan, pengeluaran, nota, ID akaun MT5 dan tetapan. Jika anda benarkan notifikasi, kami simpan alamat pelayar tersebut.",
   ],
   [
     "Tujuan",
@@ -86,16 +87,19 @@ const malay = [
   ],
   [
     "Pilihan anda",
-    "Anda boleh mengubah nama, broker dan ID akaun MT5, serta mematikan emel pilihan, dalam Settings. Semua butiran pendaftaran kecuali referral diperlukan untuk kami menyemak permohonan. Untuk melihat, membetulkan atau memadam data, hubungi mentor anda. Memadam akaun turut memadam jurnal anda; rekod terhad tentang tindakan akaun mungkin disimpan.",
+    "Anda boleh mengubah nama, broker dan ID akaun MT5, serta mematikan emel pilihan, dalam Tetapan. Semua butiran pendaftaran kecuali referral diperlukan untuk kami menyemak permohonan. Untuk melihat, membetulkan atau memadam data, hubungi mentor anda. Memadam akaun turut memadam jurnal anda; rekod terhad tentang tindakan akaun mungkin disimpan.",
   ],
 ];
 export function PrivacyNotice() {
   const [open, show] = S(false),
-    [ms, setMs] = S(false);
+    [ms, setMs] = S(language() === "ms");
   return (
     <>
-      <button type="button" className="privacy-link" onClick={() => show(true)}>
-        Privacy notice
+      <button type="button" className="privacy-link" onClick={() => {
+          setMs(language() === "ms");
+          show(true);
+        }}>
+        {t("Privacy notice")}
       </button>
       {open && (
         <div className="popup-backdrop" onClick={() => show(false)}>

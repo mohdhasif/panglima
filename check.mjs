@@ -112,6 +112,7 @@ try {
   await btn("Simulate email verification");
   await p.getByText("Awaiting approval", { exact: true }).waitFor();
   await btn("Admin");
+  await btn("Students");
   const row = p.locator("article").filter({ hasText: user });
   await row.getByText("Approve").click();
   await btn("Confirm");

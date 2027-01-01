@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import React, { useState as S, useEffect as E } from "react";
 const key = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 const labels: Record<string, string> = {
@@ -10,15 +11,21 @@ const labels: Record<string, string> = {
   contest_won: "You won a contest",
   streak: "3 losing trades in a row. Review your plan",
 };
+export const eventLabel = (event: string) => labels[event] || event;
 const textOf = ({ event, data: d }: any) =>
   event === "dayloss" && d
-    ? `Daily loss of ${d.percent}% (${d.net} ${d.currency})`
+    ? t("Daily loss of {percent}% ({net} {currency})", d)
     : event === "weekly" && d
-      ? `Week ${d.from} to ${d.to}: ${d.trades} trades, ${d.wins} wins, net ${d.net} ${d.currency}`
-      : labels[event] || event;
+      ? t("Week {from} to {to}: {trades} trades, {wins} wins, net {net} {currency}", d)
+      : t(eventLabel(event));
 export const inactiveText = (user: any) =>
   user.gap != null && user.gap >= user.reminder
-    ? `No journal entry for ${user.gap} day${user.gap === 1 ? "" : "s"}. Your access will be blocked on day ${user.blockday} without a trade.`
+    ? t(
+        user.gap === 1
+          ? "No journal entry for {gap} day. Your access will be blocked on day {blockday} without a trade."
+          : "No journal entry for {gap} days. Your access will be blocked on day {blockday} without a trade.",
+        user,
+      )
     : "";
 // The live inactivity notice replaces queued reminder and warning events.
 export function alertsOf(user: any): { id: string; text: string }[] {
@@ -68,7 +75,7 @@ export function PushControl({ api, cloud }: any) {
   if (!supported())
     return (
       <p className="push-note">
-        This browser cannot receive notifications. On iPhone, add the app to your Home Screen first.
+        {t("This browser cannot receive notifications. On iPhone, add the app to your Home Screen first.")}
       </p>
     );
   const act = (fn: () => Promise<void>) => async () => {
@@ -128,15 +135,15 @@ export function PushControl({ api, cloud }: any) {
   return (
     <div className="push" onClick={(e) => e.stopPropagation()}>
       <button type="button" disabled={busy} onClick={on ? disable : enable}>
-        {on ? "Turn off notifications" : "Allow notifications"}
+        {on ? t("Turn off notifications") : t("Allow notifications")}
       </button>
       {on && (
         <button type="button" disabled={busy} onClick={test}>
-          {import.meta.env.DEV ? "Send test (10 s)" : "Send test notification"}
+          {import.meta.env.DEV ? t("Send test (10 s)") : t("Send test notification")}
         </button>
       )}
-      {cloud && <p className="push-note">Demo alerts expire with this session.</p>}
-      {note && <p className="push-note" role="status">{note}</p>}
+      {cloud && <p className="push-note">{t("Demo alerts expire with this session.")}</p>}
+      {note && <p className="push-note" role="status">{t(note)}</p>}
     </div>
   );
 }

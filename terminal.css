@@ -220,7 +220,8 @@ body {
   background: #150c0ef5;
   border: 1px solid #693136;
 }
-.pl .demo button:first-of-type {
+.pl:not(.pl-overall) .demo button:first-of-type,
+.pl-overall .demo button:nth-of-type(2) {
   display: none;
 }
 .pl .pl-dock,
@@ -1222,4 +1223,8 @@ body {
   .pl-mobile .pl-logo > div {
     width: 50px;
   }
+}
+.pl-language {
+  flex-wrap: wrap;
+  gap: 8px;
 }

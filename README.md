@@ -27,11 +27,15 @@ The panglima schema is already installed in the shared whatsapplink project. Do 
 
 ## Production database
 
-Production uses the shared whatsapplink project. Apply migrations/2026-12-30-shared-upgrade.sql, then production.sql, once each, then migrations/2027-01-02-withdrawal.sql, which also updates the demo tables. A fresh project uses schema.sql, contest.sql, library.sql, then production.sql instead. Never apply demo SQL to production. production.sql turns each signup from the Panglima form into an application, moves it to the mentor queue when the email is confirmed, and adds pang_api, the only Panglima function the browser can call. Logins of the other systems in the project get no Panglima profile. Auth settings such as the site URL, email templates and SMTP are shared, so add the app URL to the allowed redirects instead of replacing the site URL. Keep email confirmation enabled in Auth and do not add panglima to the exposed schemas.
+Production uses the shared whatsapplink project. Apply migrations/2026-12-30-shared-upgrade.sql, then production.sql, once each, then migrations/2027-01-02-withdrawal.sql and migrations/2027-01-03-overall-language.sql, which also update the demo. A fresh project uses schema.sql, contest.sql, library.sql, then production.sql instead. Never apply demo SQL to production. production.sql turns each signup from the Panglima form into an application, moves it to the mentor queue when the email is confirmed, and adds pang_api, the only Panglima function the browser can call. Logins of the other systems in the project get no Panglima profile. Auth settings such as the site URL, email templates and SMTP are shared, so add the app URL to the allowed redirects instead of replacing the site URL. Keep email confirmation enabled in Auth and do not add panglima to the exposed schemas.
 
 The production app is built with `npm run build:app`, which reads the public settings in .env.app and has no demo controls. Deploy only the dist-app folder to the Cloudflare Pages project panglima-app, from outside this repository so that the demo's wrangler.jsonc and proxy function are not used. That folder needs its own package.json and a wrangler.jsonc naming panglima-app, otherwise Wrangler loses its login halfway. The demo at panglima-journal.pages.dev is separate.
 
 To appoint the first mentor, register in the app, confirm the email, then run `select panglima.make_mentor('name@example.com');` in the SQL editor.
+
+The mentor's Dashboard combines the journals of all active and suspended students (the overall operation). It reuses the student dashboard, follows each student's deposits separately and never adds different currencies together.
+
+Each account has its own language, English by default, kept in info.language. Visible text goes through t() in i18n.ts with the English text as the key, and ms.ts holds the Malay. Emails, push notifications and the browser's own date picker and form messages stay in English or the browser's language.
 
 production-test.mjs checks this setup in PGlite with a stand-in for Supabase Auth. Repeat the signup and login checks on the real project before accepting students.
 

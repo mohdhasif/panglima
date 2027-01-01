@@ -103,6 +103,21 @@ const holiday = (await call(a, "journal")).rows.find((x) => x.side === "Rest");
 assert.equal(holiday.withdrawal, null);
 await call(a, "remove", { key: holiday.id });
 
+// The combined dashboard is for the mentor only; a language belongs to one account
+await assert.rejects(call(a, "overall"), /Mentor required/);
+const combined = await call(boss, "overall");
+assert.deepEqual(combined.members.map((m) => m.id).sort(), [a, b].sort());
+assert.deepEqual(combined.rows.map((r) => [r.id, r.owner, r.pnl, r.time]), [[t1.key, a, -20, "09:05"]]);
+assert.ok(!JSON.stringify(combined).includes("@"), "no emails or phone numbers are sent");
+await call(a, "language", { language: "ms" });
+await call(boss, "language", { language: "ms" });
+assert.equal((await call(a, "me")).info.language, "ms");
+assert.equal((await call(boss, "me")).info.language, "ms");
+assert.equal((await call(b, "me")).info.language, undefined);
+for (const language of ["fr", "", null]) await assert.rejects(call(a, "language", { language }), /Invalid language/);
+await call(a, "profile", { name: "Alya", options: { "Dark Mode": true } });
+assert.equal((await call(a, "me")).info.language, "ms", "saving settings keeps the language");
+
 // One student cannot reach another student's data
 await assert.rejects(call(b, "save", { ...t1, balance: "999" }), /Not saved/);
 await call(b, "remove", { key: t1.key });

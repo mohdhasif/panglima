@@ -1,7 +1,7 @@
 // Isolated sample mode. No server requests, passwords or real mail.
 import {offlineContest} from "./contest-preview";
 import { examples } from "./examples";
-const key = "panglima.preview.v2";
+const key = "panglima.preview.v3";
 const iso = (n = 0) =>
   new Date(Date.now() + 8 * 3600000 - n * 86400000).toISOString().slice(0, 10);
 const sample = (
@@ -31,9 +31,21 @@ const initial = (student: string, admin: string) => ({
   members: [
     sample(student, "Sihat Minders"),
     sample(admin, "Mentor", true),
+    sample("maya", "Maya Tan"),
     sample("alya", "Alya Zain", false, "pending"),
   ],
-  entries: examples(student),
+  entries: [
+    ...examples(student),
+    // A second student, so the combined dashboard has something to combine.
+    ...examples("maya")
+      .slice(0, 20)
+      .map((x) => ({
+        ...x,
+        id: "maya-" + x.id,
+        pnl: Math.round(x.pnl * 50) / 100,
+        withdrawal: null,
+      })),
+  ],
   rules: { reminder: 3, warning: 4, blockday: 5, weekdays: false, rest: false },
   mail: [
     {
@@ -134,6 +146,28 @@ export function previewApi(
     return save(true);
   }
   if (me.status !== "active") throw Error("inactive");
+  if (op === "language") {
+    if (!["en", "ms"].includes(p.language)) throw Error("language");
+    me.info = { ...me.info, language: p.language };
+    return save(true);
+  }
+  if (op === "overall") {
+    if (!me.mentor) throw Error("mentor");
+    const members = db.members.filter(
+      (m: any) => !m.mentor && ["active", "suspended"].includes(m.status),
+    );
+    return {
+      members: members.map((m: any) => ({
+        id: m.id,
+        name: m.info.name,
+        currency: m.info.currency,
+        capital: m.info.capital,
+      })),
+      rows: db.entries
+        .filter((e: any) => members.some((m: any) => m.id === e.owner))
+        .sort((a: any, b: any) => b.day.localeCompare(a.day)),
+    };
+  }
   if(op==="contest")return save(offlineContest(db,me,p,iso()));
   // The preview has no server, so the browser keeps the subscription itself.
   if (op === "subscribe" || op === "unsubscribe") return save(true);

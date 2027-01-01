@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef } from "react";
 // Each open layer (a page, menu or form) owns one browser history entry, so the
 // phone's Back button closes the top layer instead of leaving the app.
@@ -7,7 +8,7 @@ let depth = Number(history.state?.pl) || 0,
   moving = false,
   queued = false;
 export const mayDiscard = (dirty: boolean) =>
-  !dirty || confirm("Discard unsaved changes?");
+  !dirty || confirm(t("Discard unsaved changes?"));
 function sync() {
   queued = false;
   if (moving) return;

@@ -43,6 +43,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
 } from "lucide-react";
+import { language, t } from "./i18n";
 import Contest from "./Contest";
 import Library from "./Library";
 const pages = [
@@ -64,6 +65,14 @@ const icons = [
   LibraryBig,
 ];
 const monthNames = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const monthName = (i: number) => t(monthNames[i]);
+// Malay names that are too long for the phone's bottom bar.
+const shortNames: Record<string, string> = {
+  Dashboard: "Utama",
+  "Trade Journal": "Jurnal",
+};
+const shortName = (name: string) =>
+  (language() === "ms" && shortNames[name]) || t(name);
 const fmt = (v: number, d = 2) =>
   Number(v).toLocaleString("en-US", {
     minimumFractionDigits: d,
@@ -85,7 +94,7 @@ const totalLots = (trade: { side: string; lot: number; layers: number }) =>
 const dec = (v: number) => (v == null ? "—" : fmt(v, v < 10 ? 4 : 2));
 const pad = (n: number) => String(n).padStart(2, "0");
 const label = (d: string) =>
-  monthNames[+d.slice(5, 7) - 1] + " " + Number(d.slice(8));
+  monthName(+d.slice(5, 7) - 1) + " " + Number(d.slice(8));
 const shift = (d: string, n: number) =>
   new Date(+new Date(d) + 86400000 * n).toISOString().slice(0, 10);
 const sum = (a: any[]) => a.reduce((s, x) => s + x.pnl, 0);
@@ -133,7 +142,7 @@ function Tabs({ items, value, set }: any) {
           key={x}
           onClick={() => set(x)}
         >
-          {x}
+          {t(x)}
         </button>
       ))}
     </div>
@@ -145,7 +154,7 @@ function Panel({ title, icon: Icon, extra, children, style = "" }: any) {
       <div className="pl-between">
         <h2>
           {Icon && <Icon />}
-          {title}
+          {t(title)}
         </h2>
         {extra}
       </div>
@@ -197,10 +206,10 @@ function Metric({
   detail,
 }: any) {
   return (
-    <div className={"pl-metric m" + n} title={detail}>
+    <div className={"pl-metric m" + n} title={detail && t(detail)}>
       <Icon />
       <div>
-        <span>{title}</span>
+        <span>{t(title)}</span>
         <strong className={cls}>{value}</strong>
         {sub && <small className="positive">{sub}</small>}
       </div>
@@ -217,7 +226,7 @@ function Equity({ list, currency }: any) {
     x = (i: number) => (i * 600) / (a.length - 1 || 1);
   const path = a.map((p, i) => (i ? "L" : "M") + x(i) + "," + y(p)).join(" ");
   const [hover, set] = S<number | null>(null);
-  if (!list.length) return <p className="blank">No trades in this period</p>;
+  if (!list.length) return <p className="blank">{t("No trades in this period")}</p>;
   const i = hover === null || hover >= a.length ? a.length - 1 : hover;
   return (
     <div className="pl-equity graph">
@@ -333,7 +342,7 @@ function Ring({ items, value }: any) {
         {items.map(([k, n, str]: any, i: number) => (
           <div key={k} className="pl-key">
             <i style={{ background: colors[i % 5] }} />
-            {k}
+            {t(k)}
             <b>{str || n}</b>
           </div>
         ))}
@@ -427,7 +436,7 @@ async function reportPDF(
   details.forEach(([k, v], i) => {
     const x = left + 12 + [0, 245, 430][i];
     const max = [34, 28, 8][i];
-    words += text("F 8.5", grey, x, 705, k);
+    words += text("F 8.5", grey, x, 705, t(k));
     words += text("B 11", ink, x, 689, v.length > max ? v.slice(0, max - 3) + "..." : v);
   });
   fills += box("0.965 0.95 0.94", left, 678, width, 42);
@@ -439,19 +448,19 @@ async function reportPDF(
       text(font + " " + size, color, i ? +(edge(i) - textWidth(v, size)).toFixed(2) : left + 12, y + 7.5, v);
     y -= row;
     fills += box(dark, left, y, width, row) + box("0.72 0.04 0.09", left, y, 4, row);
-    head.forEach((h, i) => (words += put("B", 10.5, white, h, i)));
+    head.forEach((h, i) => (words += put("B", 10.5, white, t(h), i)));
     rows.forEach((cells, n) => {
       y -= row;
       if (n % 2) fills += box("0.975 0.965 0.96", left, y, width, row);
       fills += box("0.86 0.83 0.82", left, y, width, 0.6);
       cells.forEach((v, i) => {
         const color = !i ? ink : v[0] === "+" ? "0.02 0.48 0.3" : /^-\d/.test(v) ? "0.75 0.04 0.1" : ink;
-        words += put(i === 1 ? "B" : "F", 10.5, color, v, i);
+        words += put(i === 1 ? "B" : "F", 10.5, color, i ? v : t(v), i);
       });
     });
     y -= 26;
   }
-  if (note) words += text("F 9", grey, left, 30, note);
+  if (note) words += text("F 9", grey, left, 30, t(note));
   const content =
     fills +
     (logo ? "q /G gs 500 0 0 333 47.5 205 cm /W Do Q\n" : "") +
@@ -465,7 +474,7 @@ async function reportPDF(
     "2.2 Tc " +
     text("F 8.5", gold, 41, 771, "TRADING JOURNAL") +
     "0 Tc " +
-    text("B 17", white, 398, 793, title) +
+    text("B 17", white, 398, 793, t(title)) +
     text("F 9.5", white, 398, 773, period) +
     words;
   const objs = [
@@ -520,7 +529,11 @@ export default function Terminal({
   live,
   changePassword,
   today,
-  rows,
+  rows: feed,
+  students,
+  links = [],
+  language,
+  changeLanguage,
   demo,
   admin,
   back,
@@ -532,6 +545,29 @@ export default function Terminal({
   reload,
 }: any) {
   const pk = "pl.preferences." + user.id;
+  // The mentor's combined dashboard: one journal made of every student's rows.
+  // Amounts in different currencies cannot be added, so one is shown at a time.
+  const overall = !!students;
+  const people = React.useMemo(
+    () => new Map<string, any>((students || []).map((x: any) => [x.id, x])),
+    [students],
+  );
+  const currencyOf = (owner: string) => people.get(owner)?.currency || "USD";
+  const held = React.useMemo(() => {
+    const count = new Map<string, number>();
+    if (overall)
+      for (const r of feed) {
+        const c = currencyOf(r.owner);
+        count.set(c, (count.get(c) || 0) + 1);
+      }
+    return [...count].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  }, [feed, people]);
+  const [wanted, want] = S("");
+  const shown = held.includes(wanted) ? wanted : held[0] || "USD";
+  const rows = React.useMemo(
+    () => (overall ? feed.filter((r: any) => currencyOf(r.owner) === shown) : feed),
+    [feed, people, shown],
+  );
   const [page, go] = S(0),
     [side, show] = S(false),
     [pop, menu] = S(""),
@@ -544,7 +580,7 @@ export default function Terminal({
     [query, search] = S(""),
     [result, filter] = S("All Trades"),
     [idx, paginate] = S(0),
-    [pref, settings] = S("Profile"),
+    [pref, settings] = S(overall ? "Appearance" : "Profile"),
     [notice, tell] = S(""),
     [options, setOptions] = S<any>(() =>
       JSON.parse(
@@ -563,7 +599,7 @@ export default function Terminal({
     if (page === 2) loadWatermark();
   }, [page]);
   const info = user.info,
-    currency = info.currency || "USD",
+    currency = overall ? shown : info.currency || "USD",
     current = date || rows[0]?.day || today;
   const [previous, remember] = S("");
   E(() => {
@@ -579,7 +615,7 @@ export default function Terminal({
     remember(rows[0].id);
   }, [rows]);
   const m = current.slice(0, 7),
-    md = monthNames[+m.slice(5) - 1] + " " + m.slice(0, 4);
+    md = monthName(+m.slice(5) - 1) + " " + m.slice(0, 4);
   const frames = ["Monthly", "Weekly", "Daily"],
     analytics = [
       "Performance",
@@ -593,7 +629,9 @@ export default function Terminal({
       "Daily Report",
       "Custom Range",
     ],
-    prefs = ["Profile", "Trading Account", "Notifications", "Appearance"];
+    prefs = overall
+      ? ["Appearance"]
+      : ["Profile", "Trading Account", "Notifications", "Appearance"];
   if (live && !admin) prefs.push("Security");
   const frame =
     page === 2 ? report.split(" ")[0] : page === 3 ? "Monthly" : period;
@@ -621,16 +659,24 @@ export default function Terminal({
       b.day.localeCompare(a.day) || (b.time || "").localeCompare(a.time || ""),
   );
   // Only legacy records rely on the old account starting balance.
-  let legacy =
-    info.capital == null ? null : Math.round(Number(info.capital) * 100);
+  // Each student's money is followed separately.
+  const legacy = new Map<string, number>();
+  for (const x of overall ? people.values() : [{ id: "", ...info }])
+    if (x.capital != null) legacy.set(x.id, Math.round(Number(x.capital) * 100));
+  const ownerOf = (r: any) => (overall ? r.owner : "");
   const ledger = new Map<string, number>();
   for (let i = sorted.length - 1; i >= 0; i--) {
     const row = sorted[i];
     if (row.side === "Rest") continue;
     if (row.capital != null) ledger.set(row.id, Math.round(row.capital * 100));
-    else if (legacy != null) {
-      ledger.set(row.id, legacy);
-      legacy += Math.round((row.pnl - (row.withdrawal || 0)) * 100);
+    else {
+      const own = legacy.get(ownerOf(row));
+      if (own == null) continue;
+      ledger.set(row.id, own);
+      legacy.set(
+        ownerOf(row),
+        own + Math.round((row.pnl - (row.withdrawal || 0)) * 100),
+      );
     }
   }
   const before = (r: any) =>
@@ -646,14 +692,19 @@ export default function Terminal({
   // Deposits come from Capital: the first one counts in full, later ones only
   // by the amount above what the previous trade left after its withdrawal.
   const deposits = new Map<string, number>();
-  let funds: number | null = null;
+  const funds = new Map<string, number>();
   for (const r of [...all].reverse()) {
-    const opening = ledger.get(r.id),
+    const owner = ownerOf(r),
+      left = funds.get(owner),
+      opening = ledger.get(r.id),
       closing = after(r);
-    if (opening != null && (funds == null || r.capital != null))
-      deposits.set(r.id, Math.max(0, opening - (funds ?? 0)));
+    if (opening != null && (left == null || r.capital != null))
+      deposits.set(r.id, Math.max(0, opening - (left ?? 0)));
     if (closing != null)
-      funds = Math.round(closing * 100) - Math.round((r.withdrawal || 0) * 100);
+      funds.set(
+        owner,
+        Math.round(closing * 100) - Math.round((r.withdrawal || 0) * 100),
+      );
   }
   const entries = sorted.filter((r) => r.day >= start && r.day <= end);
   const trades = entries.filter((r) => r.side !== "Rest"),
@@ -665,7 +716,7 @@ export default function Terminal({
       trades.reduce((n, r) => n + Math.round((r.withdrawal || 0) * 100), 0) /
       100;
   const monthly = Array.from({ length: +m.slice(5) }, (_, i) => ({
-    key: monthNames[i],
+    key: monthName(i),
     net: sum(all.filter((r) => r.day.startsWith(m.slice(0, 5) + pad(i + 1)))),
   }));
   const daily =
@@ -727,7 +778,7 @@ export default function Terminal({
             : result === "Losses"
               ? e.pnl < 0
               : e.pnl === 0))) &&
-      [e.symbol, e.side, e.note, e.day]
+      [e.symbol, e.side, t(e.side), e.note, e.day, people.get(e.owner)?.name]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -767,6 +818,20 @@ export default function Terminal({
       tell("Could not save your changes.");
     }
   };
+  // Saved to the account at once, so every device follows.
+  const [switching, setSwitching] = S(false);
+  const pickLanguage = async (k: string) => {
+    if (k === language) return;
+    setSwitching(true);
+    tell("");
+    try {
+      await changeLanguage(k);
+    } catch {
+      tell("Could not change the language. Try again.");
+    } finally {
+      setSwitching(false);
+    }
+  };
   const toggles = (names: string[]) => (
     <>
       {names.map((k) => (
@@ -781,14 +846,15 @@ export default function Terminal({
           }}
         >
           <Mail />
-          {k}
+          {t(k)}
           <i />
         </button>
       ))}
     </>
   );
-  const nav = pages.map((name, i) => {
-    const Icon = icons[i];
+  const menuOf = (list: number[], short = false) => list.map((i) => {
+    const name = pages[i],
+      Icon = icons[i];
     return (
       <button
         key={name}
@@ -796,21 +862,59 @@ export default function Terminal({
         onClick={() => jump(i)}
       >
         <Icon />
-        <span>{name}</span>
+        <span>{short ? shortName(name) : t(name)}</span>
       </button>
     );
   });
+  const linkOf = ({ k, Icon, title, open }: any) => (
+    <button key={k} onClick={open}>
+      <Icon />
+      <span>{t(title)}</span>
+    </button>
+  );
+  const nav = overall ? (
+    <>
+      {menuOf([0, 1, 2, 3])}
+      {links.map(linkOf)}
+      {menuOf([4])}
+    </>
+  ) : (
+    menuOf([0, 1, 2, 3, 4, 5, 6])
+  );
+  // The phone's bottom bar has room for the main pages only.
+  const dock = overall ? (
+    <>
+      {menuOf([0, 1, 2, 3], true)}
+      {links.filter((x: any) => x.k === "members").map(linkOf)}
+      {menuOf([4])}
+    </>
+  ) : (
+    menuOf([0, 1, 2, 3, 4, 5, 6], true)
+  );
+  const moneyPicker = held.length > 1 && (
+    <Tabs
+      items={held}
+      value={shown}
+      set={(v: string) => {
+        want(v);
+        select("");
+        paginate(0);
+      }}
+    />
+  );
   const picker = (
+    <>
+    {moneyPicker}
     <div className="pl-picker">
       <CalendarDays />
       {frame === "Monthly"
         ? md
         : frame === "Custom"
-          ? "Custom"
+          ? t("Custom")
           : label(current)}
       <ChevronDown />
       <input
-        aria-label="Select date"
+        aria-label={t("Select date")}
         type={frame === "Monthly" ? "month" : "date"}
         value={frame === "Monthly" ? m : current}
         onClick={(e) => {
@@ -835,14 +939,17 @@ export default function Terminal({
         }}
       />
     </div>
+    </>
   );
   const download = () => {
-    const span = start === end ? start : start + " to " + end;
+    const span = start === end ? start : start + " " + t("to") + " " + end;
     return reportPDF(
       report,
       span,
       [
-        ["Name", info.name],
+        overall
+          ? ["Students", String(people.size)]
+          : ["Name", info.name],
         ["Period", span],
         ["Currency", currency],
       ],
@@ -873,7 +980,7 @@ export default function Terminal({
   const breakdown = (arr: any[]) =>
     arr.map(([key, v]) => (
       <div className="pl-pair" key={key}>
-        <span>{key}</span>
+        <span>{t(key)}</span>
         <b className={tone(v)}>
           {money(v)} {currency}
         </b>
@@ -881,35 +988,35 @@ export default function Terminal({
     ));
   const account = (
     <div>
-      <h3>Personal Details</h3>
+      <h3>{t("Personal Details")}</h3>
       {[
         ["Name", info.name],
         ["Username", info.username],
         ["Phone", info.phone],
         ["State", info.state],
-        ["Source", info.source],
+        ["Source", info.source && t(info.source)],
       ].map(([k, v]) => (
         <div className="pl-pair" key={k}>
-          <span>{k}</span>
+          <span>{t(k)}</span>
           <b>{v || "—"}</b>
         </div>
       ))}
-      <h3>Trading Account</h3>
+      <h3>{t("Trading Account")}</h3>
       <div className="pl-pair">
-        <span>MT5 Account ID</span>
+        <span>{t("MT5 Account ID")}</span>
         <b>{info.account || "—"}</b>
       </div>
       <div className="pl-pair">
-        <span>Broker</span>
+        <span>{t("Broker")}</span>
         <b>{info.broker}</b>
       </div>
       <div className="pl-pair">
-        <span>Currency</span>
+        <span>{t("Currency")}</span>
         <b>{currency}</b>
       </div>
       <div className="pl-pair">
-        <span>Connection</span>
-        <b>Manual journal</b>
+        <span>{t("Connection")}</span>
+        <b>{t("Manual journal")}</b>
       </div>
     </div>
   );
@@ -929,21 +1036,25 @@ export default function Terminal({
   const chartLegend = (
     <div className="pl-legend">
       <i />
-      Profit
+      {t("Profit")}
       <i />
-      Loss
+      {t("Loss")}
     </div>
   );
   return (
     <div
-      className={"pl " + (!options["Dark Mode"] ? "light" : "")}
+      className={
+        "pl " +
+        (!options["Dark Mode"] ? "light" : "") +
+        (overall ? " pl-overall" : "")
+      }
       onClick={() => pop && menu("")}
     >
       <aside className={side ? "visible" : ""}>
         {logo}
         <nav>{nav}</nav>
         <div className="pl-foot">
-          {admin ? <button onClick={back}>Back to students</button> : demo}
+          {admin ? (overall ? demo : <button onClick={back}>{t("Back to students")}</button>) : demo}
           <button onClick={() => jump(4)}>
             <CircleUserRound />
             <div>
@@ -952,33 +1063,33 @@ export default function Terminal({
                 {live
                   ? user.email
                   : cloud
-                    ? "● Database demo"
-                    : "● Local demo"}
+                    ? t("● Database demo")
+                    : t("● Local demo")}
               </small>
             </div>
           </button>
           <button className="pl-signout" onClick={logout}>
             <LogOut />
-            Sign out
+            {t("Sign out")}
           </button>
         </div>
       </aside>
       {side && (
         <button
           className="pl-screen"
-          aria-label="Close menu"
+          aria-label={t("Close menu")}
           onClick={() => show(false)}
         />
       )}
       <div className="pl-content">
         <div className="pl-top">
           <div className="pl-mobile">{logo}</div>
-          <span className="pl-title">{cardTitle}</span>
+          <span className="pl-title">{t(cardTitle)}</span>
           <div className="pl-topend">
             {(cloud || live) && (
               <button
-                aria-label="Refresh from database"
-                title="Refresh from database"
+                aria-label={t("Refresh from database")}
+                title={t("Refresh from database")}
                 onClick={refresh}
               >
                 <RefreshCw />
@@ -986,7 +1097,7 @@ export default function Terminal({
             )}
             <button
               className={alerts.length ? "pl-bell" : ""}
-              aria-label="Notifications"
+              aria-label={t("Notifications")}
               onClick={(e) => {
                 e.stopPropagation();
                 menu(pop === "alerts" ? "" : "alerts");
@@ -1006,7 +1117,7 @@ export default function Terminal({
             </button>
             <button
               className="pl-menu"
-              aria-label="Menu"
+              aria-label={t("Menu")}
               onClick={() => show(!side)}
             >
               <Menu />
@@ -1016,7 +1127,7 @@ export default function Terminal({
             <div className="pl-pop">
               {pop === "alerts" ? (
                 <>
-                  <h3>Notifications</h3>
+                  <h3>{t("Notifications")}</h3>
                   {alerts.length ? (
                     alerts.map((x) => (
                       <p key={x.id} className="pl-alert">
@@ -1024,29 +1135,31 @@ export default function Terminal({
                       </p>
                     ))
                   ) : (
-                    <p>No new alerts.</p>
+                    <p>{t("No new alerts.")}</p>
                   )}
                   {!admin && <PushControl api={api} cloud={cloud} />}
-                  <button
-                    onClick={() => {
-                      jump(4);
-                      settings("Notifications");
-                    }}
-                  >
-                    Notification settings
-                  </button>
+                  {!overall && (
+                    <button
+                      onClick={() => {
+                        jump(4);
+                        settings("Notifications");
+                      }}
+                    >
+                      {t("Notification settings")}
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
-                  <button onClick={() => jump(4)}>Edit Profile</button>
-                  {admin ? (
-                    <button onClick={back}>Back to students</button>
+                  <button onClick={() => jump(4)}>{t(overall ? "Settings" : "Edit Profile")}</button>
+                  {admin && !overall ? (
+                    <button onClick={back}>{t("Back to students")}</button>
                   ) : (
                     demo
                   )}
                   <button onClick={logout}>
                     <LogOut />
-                    Sign out
+                    {t("Sign out")}
                   </button>
                 </>
               )}
@@ -1058,14 +1171,20 @@ export default function Terminal({
           <>
             <div className="pl-hero">
               <div>
-                <h1>Welcome back, {info.name}!</h1>
-                <span>Track your trading performance and keep improving.</span>
+                <h1>{t("Welcome back, {name}!", { name: info.name })}</h1>
+                <span>
+                  {overall
+                    ? t("Combined performance of all students ({n}).", {
+                        n: people.size,
+                      })
+                    : t("Track your trading performance and keep improving.")}
+                </span>
               </div>
               <div className="pl-tools">
                 {picker}
                 <Tabs items={frames} value={period} set={periodSet} />
                 <button
-                  aria-label="Next period"
+                  aria-label={t("Next period")}
                   onClick={() => {
                     const d = new Date(current);
                     if (frame === "Monthly") {
@@ -1088,72 +1207,72 @@ export default function Terminal({
                 icon={Coins}
                 values={sparks[0]}
                 n={1}
-                title="Total Trades"
+                title={t("Total Trades")}
                 value={s.total}
-                sub={s.win + " wins"}
+                sub={t("{n} wins", { n: s.win })}
               />
               <Metric
                 icon={Trophy}
                 values={sparks[1]}
                 n={2}
-                title="Win Rate"
+                title={t("Win Rate")}
                 value={s.rate}
-                sub={s.lose + " losses"}
+                sub={t("{n} losses", { n: s.lose })}
               />
               <Metric
                 icon={Wallet}
                 values={sparks[2]}
                 n={3}
-                title="Total Profit / Loss"
+                title={t("Total Profit / Loss")}
                 value={money(s.net) + " " + currency}
                 cls={trend(s.net)}
               />
               <Metric
                 icon={ArrowDownToLine}
                 n={4}
-                title="Total Deposit"
+                title={t("Total Deposit")}
                 value={fmt(deposited) + " " + currency}
               />
               <Metric
                 icon={ArrowUpFromLine}
                 n={6}
-                title="Total Withdrawal"
+                title={t("Total Withdrawal")}
                 value={fmt(withdrawn) + " " + currency}
               />
               <Metric
                 icon={TriangleAlert}
                 values={sparks[3]}
                 n={5}
-                title="Max Drawdown"
+                title={t("Max Drawdown")}
                 value={money(-s.dd) + " " + currency}
                 cls="negative"
               />
             </div>
             <div className="pl-mid">
-              <Panel title="Equity Curve" icon={ChartNoAxesCombined}>
+              <Panel title={t("Equity Curve")} icon={ChartNoAxesCombined}>
                 <Equity list={list} currency={currency} />
               </Panel>
-              <Panel title="Daily Performance" icon={Target}>
+              <Panel title={t("Daily Performance")} icon={Target}>
                 <Ring items={stats.slice(1)} value={s.rate} />
               </Panel>
             </div>
             <div className="pl-bottom">
               <Panel
-                title="Daily Performance"
+                title={t("Daily Performance")}
                 icon={Activity}
                 extra={<Tabs items={frames} value={period} set={periodSet} />}
               >
                 <Bars list={daily} small />
               </Panel>
-              <Panel title="Performance Summary" icon={Layers}>
+              <Panel title={t("Performance Summary")} icon={Layers}>
                 {breakdown(performance)}
               </Panel>
               <Panel
-                title="Recent Trades"
+                title={t("Recent Trades")}
                 icon={Coins}
                 extra={
                   <button onClick={() => jump(3)}>
-                    View All <ArrowRight />
+                    {t("View All")} <ArrowRight />
                   </button>
                 }
               >
@@ -1165,12 +1284,18 @@ export default function Terminal({
                   >
                     <i />
                     {r.symbol}
-                    <span>{r.side}</span>
-                    <span>{before(r) == null ? "—" : fmt(before(r)!)}</span>
+                    <span>{t(r.side)}</span>
+                    <span>
+                      {overall
+                        ? people.get(r.owner)?.name
+                        : before(r) == null
+                          ? "—"
+                          : fmt(before(r)!)}
+                    </span>
                     <b className={tone(r.pnl)}>{money(r.pnl)}</b>
                   </button>
                 ))}
-                {!trades.length && <p>No trades</p>}
+                {!trades.length && <p>{t("No trades")}</p>}
               </Panel>
             </div>
           </>
@@ -1233,8 +1358,8 @@ export default function Terminal({
                       ? assets.map((x) => ({ key: x[0], net: x[1] }))
                       : analysis === "Profit Factor"
                         ? [
-                            { key: "Gross profit", net: s.gross },
-                            { key: "Gross loss", net: s.loss },
+                            { key: t("Gross profit"), net: s.gross },
+                            { key: t("Gross loss"), net: s.loss },
                           ]
                         : daily
                   }
@@ -1243,7 +1368,7 @@ export default function Terminal({
             </Panel>
             <div className="pl-two">
               <Panel
-                title="Monthly Performance"
+                title={t("Monthly Performance")}
                 extra={
                   <strong className="gold">
                     {money(s.net)} {currency}
@@ -1252,7 +1377,7 @@ export default function Terminal({
               >
                 <Bars list={monthly} />
               </Panel>
-              <Panel title="Asset Performance" icon={ChartPie}>
+              <Panel title={t("Asset Performance")} icon={ChartPie}>
                 <Ring items={assets} value={assets[0]?.[2] || "—"} />
               </Panel>
             </div>
@@ -1264,15 +1389,16 @@ export default function Terminal({
               <Tabs items={reports} value={report} set={reportSet} />
               {frame === "Custom" ? (
                 <>
+                  {moneyPicker}
                   <input
-                    aria-label="Start date"
+                    aria-label={t("Start date")}
                     type="date"
                     value={from}
                     max={to}
                     onChange={(e) => setFrom(e.target.value)}
                   />
                   <input
-                    aria-label="End date"
+                    aria-label={t("End date")}
                     type="date"
                     value={to}
                     min={from}
@@ -1284,7 +1410,7 @@ export default function Terminal({
               )}
               <button className="cta" onClick={download}>
                 <Download />
-                Download PDF
+                {t("Download PDF")}
               </button>
             </div>
             <Panel title={frame + " Performance Summary"}>
@@ -1293,10 +1419,10 @@ export default function Terminal({
                   <strong className={tone(s.net)}>
                     {money(s.net)} {currency}
                   </strong>
-                  <h3>{s.rate} Win Rate</h3>
+                  <h3>{s.rate} {t("Win Rate")}</h3>
                   {stats.map(([k, n]) => (
                     <div className="pl-pair" key={k}>
-                      <span>{k}</span>
+                      <span>{t(String(k))}</span>
                       <b>{n}</b>
                     </div>
                   ))}
@@ -1305,7 +1431,7 @@ export default function Terminal({
                     ["Total Withdrawal", withdrawn],
                   ].map(([k, n]) => (
                     <div className="pl-pair" key={k}>
-                      <span>{k}</span>
+                      <span>{t(String(k))}</span>
                       <b>
                         {fmt(Number(n))} {currency}
                       </b>
@@ -1316,23 +1442,23 @@ export default function Terminal({
               </div>
             </Panel>
             <Panel
-              title="Key Insights"
+              title={t("Key Insights")}
               icon={Target}
               extra={
                 <button className="cta" onClick={download}>
-                  Download Report
+                  {t("Download Report")}
                 </button>
               }
             >
               <ul>
                 <li>
-                  {s.win} winning trades out of {s.total} · {s.rate} win rate
+                  {t("{win} winning trades out of {total} · {rate} win rate", s)}
                 </li>
                 <li>
-                  Largest drawdown: {money(-s.dd)} {currency}
+                  {t("Largest drawdown")}: {money(-s.dd)} {currency}
                 </li>
                 <li>
-                  Best {frame === "Daily" ? "trade" : "day"}:{" "}
+                  {t(frame === "Daily" ? "Best trade" : "Best day")}:{" "}
                   {best
                     ? money(best.net) + " " + currency + " (" + best.key + ")"
                     : "—"}
@@ -1355,7 +1481,7 @@ export default function Terminal({
               <label className="pl-search">
                 <Search />
                 <input
-                  placeholder="Search symbol..."
+                  placeholder={t("Search symbol...")}
                   value={query}
                   onChange={(e) => {
                     search(e.target.value);
@@ -1366,14 +1492,14 @@ export default function Terminal({
               {picker}
             </div>
             <Panel
-              title="Trade Journal"
+              title={t("Trade Journal")}
               extra={
                 !admin && (
                   <div className="pl-tools">
-                    <button onClick={() => add(true)}>No Trade Day</button>
+                    <button onClick={() => add(true)}>{t("No Trade Day")}</button>
                     <button className="cta" onClick={() => add()}>
                       <Plus />
-                      Add trade
+                      {t("Add trade")}
                     </button>
                   </div>
                 )
@@ -1386,6 +1512,7 @@ export default function Terminal({
                       {[
                         "#",
                         "Date & Time",
+                        ...(overall ? ["Student"] : []),
                         "Symbol",
                         "Type",
                         "Capital",
@@ -1400,7 +1527,7 @@ export default function Terminal({
                         "Notes",
                         "",
                       ].map((k) => (
-                        <th key={k}>{k}</th>
+                        <th key={k}>{t(k)}</th>
                       ))}
                     </tr>
                   </thead>
@@ -1410,12 +1537,13 @@ export default function Terminal({
                         <td>{at * size + i + 1}</td>
                         <td>
                           {Number(e.day.slice(8))}{" "}
-                          {monthNames[+e.day.slice(5, 7) - 1]}{" "}
+                          {monthName(+e.day.slice(5, 7) - 1)}{" "}
                           {e.day.slice(0, 4)} {e.time}
                         </td>
+                        {overall && <td>{people.get(e.owner)?.name}</td>}
                         <td>{e.symbol || "—"}</td>
-                        <td>{e.side === "Rest" ? "No Trade" : e.side}</td>
-                        <td title={"Before trade (" + currency + ")"}>
+                        <td>{t(e.side === "Rest" ? "No Trade" : e.side)}</td>
+                        <td title={t("Before trade") + " (" + currency + ")"}>
                           {ledger.has(e.id)
                             ? fmt(ledger.get(e.id)! / 100)
                             : "—"}
@@ -1431,7 +1559,7 @@ export default function Terminal({
                             ? "—"
                             : lotFormat.format(totalLots(e)!)}
                         </td>
-                        <td title={"After trade (" + currency + ")"}>
+                        <td title={t("After trade") + " (" + currency + ")"}>
                           {after(e) == null ? "—" : fmt(after(e))}
                         </td>
                         <td className={tone(e.pnl)}>
@@ -1447,17 +1575,17 @@ export default function Terminal({
                             {e.pnl == null
                               ? "—"
                               : e.pnl > 0
-                                ? "Win"
+                                ? t("Win")
                                 : e.pnl < 0
-                                  ? "Loss"
-                                  : "Breakeven"}
+                                  ? t("Loss")
+                                  : t("Breakeven")}
                           </em>
                         </td>
                         <td>{e.withdrawal ? fmt(e.withdrawal) : "—"}</td>
                         <td className="note">{e.note || "—"}</td>
                         <td>
                           {!admin && (
-                            <button onClick={() => editTrade(e)}>Edit</button>
+                            <button onClick={() => editTrade(e)}>{t("Edit")}</button>
                           )}
                         </td>
                       </tr>
@@ -1466,15 +1594,15 @@ export default function Terminal({
                 </table>
               </div>
               {!display.length && (
-                <p>No matching entries. Try another month or filter.</p>
+                <p>{t("No matching entries. Try another month or filter.")}</p>
               )}
               <div className="pl-pager">
                 <span>
-                  {display.length} entries ·{" "}
+                  {t("{n} entries", { n: display.length })} ·{" "}
                   {lotFormat.format(
                     display.reduce((n, x) => n + (totalLots(x) ?? 0), 0),
                   )}{" "}
-                  lots this month
+                  {t(frame === "Monthly" ? "lots this month" : "lots")}
                 </span>
                 <button disabled={!at} onClick={() => paginate(at - 1)}>
                   <ChevronLeft />
@@ -1517,11 +1645,11 @@ export default function Terminal({
             {pref === "Security" && (
               <div className="pl-settings">
                 <div className="pl-two">
-                  <Panel title="Change password">
+                  <Panel title={t("Change password")}>
                     <PasswordForm change={changePassword} />
                   </Panel>
-                  <Panel title="Your data">
-                    <p>How Panglima collects, uses and shares your data.</p>
+                  <Panel title={t("Your data")}>
+                    <p>{t("How Panglima collects, uses and shares your data.")}</p>
                     <PrivacyNotice />
                   </Panel>
                 </div>
@@ -1538,13 +1666,13 @@ export default function Terminal({
               <div className="pl-two">
                 {pref === "Profile" && (
                   <>
-                    <Panel title="Profile">
+                    <Panel title={t("Profile")}>
                       <div className="pl-user">
                         <CircleUserRound />
                         <div>
                           <h2>{info.name}</h2>
                           <p>{user.email}</p>
-                          <em className="positive">{user.status}</em>
+                          <em className="positive">{t(user.status === "active" ? "Active" : user.status)}</em>
                         </div>
                       </div>
                       {!admin && (
@@ -1552,19 +1680,19 @@ export default function Terminal({
                           type="button"
                           onClick={() => settings("Edit Profile")}
                         >
-                          Edit Profile
+                          {t("Edit Profile")}
                         </button>
                       )}
                     </Panel>
-                    <Panel title="Account Details" icon={ShieldCheck}>
+                    <Panel title={t("Account Details")} icon={ShieldCheck}>
                       {account}
                     </Panel>
                   </>
                 )}
                 {pref === "Edit Profile" && (
-                  <Panel title="Edit Profile">
+                  <Panel title={t("Edit Profile")}>
                     <label>
-                      Full name
+                      {t("Full name")}
                       <input
                         required
                         name="name"
@@ -1577,13 +1705,13 @@ export default function Terminal({
                   </Panel>
                 )}
                 {pref === "Trading Account" && (
-                  <Panel title="Trading Account">
+                  <Panel title={t("Trading Account")}>
                     <label>
-                      MT5 Account ID
+                      {t("MT5 Account ID")}
                       <input name="account" defaultValue={info.account || ""} />
                     </label>
                     <label>
-                      Broker
+                      {t("Broker")}
                       <select name="broker" defaultValue={info.broker}>
                         {unique([info.broker, ...brokers])
                           .filter(Boolean)
@@ -1592,11 +1720,11 @@ export default function Terminal({
                           ))}
                       </select>
                     </label>
-                    <p>Currency · {currency}</p>
+                    <p>{t("Currency")} · {currency}</p>
                   </Panel>
                 )}
                 {(pref === "Notifications" || pref === "Profile") && (
-                  <Panel title="Preferences">
+                  <Panel title={t("Preferences")}>
                     {toggles([
                       "Email Notifications",
                       "Performance Alerts",
@@ -1604,36 +1732,52 @@ export default function Terminal({
                     ])}
                     {live && (
                       <p className="push-note">
-                        Performance alerts: 3 losses in a row, or a daily loss
-                        of 5%. Weekly report: Mondays. With email off, notices
-                        still appear in the app; account decisions are always
-                        emailed.
+                        {t("Performance alerts: 3 losses in a row, or a daily loss of 5%. Weekly report: Mondays. With email off, notices still appear in the app; account decisions are always emailed.")}
                       </p>
                     )}
                     {!admin && <PushControl api={api} cloud={cloud} />}
                   </Panel>
                 )}
                 {(pref === "Appearance" || pref === "Profile") && (
-                  <Panel title="Appearance">
-                    {toggles(["Dark Mode"])}
-                    <div className="pl-pair">
-                      <span>Language</span>
-                      <b>English</b>
-                    </div>
+                  <Panel title={t("Appearance")}>
+                    {!overall && toggles(["Dark Mode"])}
+                    {language && (
+                      <div className="pl-pair pl-language">
+                        <span>{t("Language")}</span>
+                        <div className="pl-tabs" role="group" aria-label={t("Language")}>
+                          {[
+                            ["en", "English"],
+                            ["ms", "Bahasa Melayu"],
+                          ].map(([k, name]) => (
+                            <button
+                              type="button"
+                              key={k}
+                              lang={k}
+                              aria-pressed={language === k}
+                              disabled={switching}
+                              onClick={() => pickLanguage(k)}
+                            >
+                              {name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {overall && notice && <p role="alert">{t(notice)}</p>}
                   </Panel>
                 )}
               </div>
               {!admin && (
                 <div className="pl-tools line">
                   <span role="status">
-                    {notice ||
+                    {t(notice) ||
                       (live
                         ? ""
-                        : "Demo preferences only. No emails are sent.")}
+                        : t("Demo preferences only. No emails are sent."))}
                   </span>
                   <button className="cta">
                     <Check />
-                    Save Changes
+                    {t("Save Changes")}
                   </button>
                 </div>
               )}
@@ -1641,7 +1785,7 @@ export default function Terminal({
           </>
         )}
       </div>
-      <nav className="pl-dock">{nav}</nav>
+      <nav className="pl-dock">{dock}</nav>
     </div>
   );
 }

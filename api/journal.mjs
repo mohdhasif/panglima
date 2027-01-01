@@ -12,6 +12,7 @@ const allowed = new Set([
   "members",
   "decide",
   "contest", "library", "inbox",
+  "language", "overall",
 ]);
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");

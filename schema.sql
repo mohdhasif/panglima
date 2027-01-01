@@ -101,6 +101,17 @@ begin
  'gap',case when me.status='active' and not me.mentor then panglima.gap(me.id,panglima.today()) end,
  'inactive',case when me.mentor then (select coalesce(jsonb_agg(t order by t.ts desc),'[]') from (select sm.id,sm.email,sm.info->>'name' name,a.created ts from panglima.audit a join panglima.member sm on sm.id=a.member where a.actor is null and a.event='suspended' and sm.status='suspended' and a.created>now()-interval '7 days')t) end); end if;
  if me.status<>'active' then raise exception 'No access';end if;
+ if op='language' then
+  if p->>'language' is null or p->>'language' not in ('en','ms') then raise exception 'Invalid language';end if;
+  update panglima.member set info=info||jsonb_build_object('language',p->>'language') where id=me.id;
+  return 'true';
+ end if;
+ if op='overall' then
+  if me.mentor is not true then raise exception 'Mentor required';end if;
+  return jsonb_build_object(
+  'members',(select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'name',s.info->>'name','currency',s.info->>'currency','capital',s.info->'capital') order by s.info->>'name',s.id),'[]') from panglima.member s where not s.mentor and s.status in ('active','suspended')),
+  'rows',(select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'owner',r.owner,'day',r.day,'time',to_char(r."time",'HH24:MI'),'side',r.side,'symbol',r.symbol,'capital',r.capital,'balance',r.balance,'rr',r.rr,'lot',r.lot,'layers',r.layers,'pnl',r.pnl,'withdrawal',r.withdrawal,'note',r.note) order by r.day desc,r.created desc,r.id),'[]') from (select e.* from panglima.entry e join panglima.member s on s.id=e.owner where not s.mentor) r));
+ end if;
  if op='contest' then return panglima.contests('production',me.mentor,p);end if;
  u:=me.id;
  if op='subscribe' then

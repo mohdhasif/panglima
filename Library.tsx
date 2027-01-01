@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Send,
@@ -130,32 +131,32 @@ export default function Library({
         <div>
           <h2>
             <LibraryBig size={21} />
-            Library
+            {t("Library")}
           </h2>
           <p>
             {manager
-              ? "Add, update or remove links anytime. Students see changes within 30 seconds."
-              : "Study resources and live sessions from your mentor."}
+              ? t("Add, update or remove links anytime. Students see changes within 30 seconds.")
+              : t("Study resources and live sessions from your mentor.")}
           </p>
           {manager && demo && (
             <p className="lib-hint">
-              Demo only. Use sample links. Changes stay in your demo session.
+              {t("Demo only. Use sample links. Changes stay in your demo session.")}
             </p>
           )}
         </div>
         <button
           type="button"
-          title="Refresh library"
-          aria-label="Refresh library"
+          title={t("Refresh library")}
+          aria-label={t("Refresh library")}
           disabled={busy || !!editing}
           onClick={() => sync()}
         >
           <RefreshCw size={16} />
         </button>
       </div>
-      {err && <p role="alert">{err}</p>}
-      {msg && <p role="status">{msg}</p>}
-      {!links && !err && <p>Loading library…</p>}
+      {err && <p role="alert">{t(err)}</p>}
+      {msg && <p role="status">{t(msg)}</p>}
+      {!links && !err && <p>{t("Loading library…")}</p>}
       {links && (
         <div className="lib-grid">
           {resources.map(({ id, title, icon: Icon, description, action }) => {
@@ -167,8 +168,8 @@ export default function Library({
                     <Icon size={23} />
                   </div>
                 </div>
-                <h3>{title}</h3>
-                <p>{description}</p>
+                <h3>{t(title)}</h3>
+                <p>{t(description)}</p>
                 {manager && href && (
                   <div className="lib-address" title={href}>
                     {href}
@@ -182,7 +183,7 @@ export default function Library({
                     }}
                   >
                     <label>
-                      {title} link
+                      {t("{title} link", { title: t(title) })}
                       <input
                         type="url"
                         autoFocus
@@ -191,12 +192,12 @@ export default function Library({
                         maxLength={2048}
                         value={draft}
                         onChange={(e) => change(e.target.value)}
-                        placeholder="https://…"
+                        placeholder={t("https://…")}
                       />
                     </label>
                     <div className="lib-row">
                       <button className="lib-cta" disabled={busy}>
-                        Save link
+                        {t("Save link")}
                       </button>
                       <button
                         type="button"
@@ -206,7 +207,7 @@ export default function Library({
                           fail("");
                         }}
                       >
-                        Cancel
+                        {t("Cancel")}
                       </button>
                     </div>
                   </form>
@@ -219,11 +220,11 @@ export default function Library({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        {action}
+                        {t(action)}
                         <ArrowUpRight size={15} />
                       </a>
                     ) : (
-                      !manager && <small>Coming soon</small>
+                      !manager && <small>{t("Coming soon")}</small>
                     )}
                     {manager && (
                       <button
@@ -237,7 +238,7 @@ export default function Library({
                         }}
                       >
                         <Link2 size={15} />
-                        {href ? "Edit link" : "Add link"}
+                        {href ? t("Edit link") : t("Add link")}
                       </button>
                     )}
                     {manager && href && (
@@ -245,11 +246,11 @@ export default function Library({
                         type="button"
                         disabled={busy || !!editing}
                         onClick={() =>
-                          confirm("Remove the " + title + " link for students?") &&
+                          confirm(t("Remove the {title} link for students?", { title: t(title) })) &&
                           sync({ resource: id, url: "" })
                         }
                       >
-                        Remove
+                        {t("Remove")}
                       </button>
                     )}
                   </div>

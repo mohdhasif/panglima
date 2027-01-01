@@ -1,3 +1,4 @@
+import { language, t } from "./i18n";
 import React, { useState, useEffect, useRef } from "react";
 import { Trophy, Gift, Plus, RefreshCw, Medal, Clock3 } from "lucide-react";
 import "./contest.css";
@@ -13,7 +14,7 @@ const metrics: Record<string, string> = {
     "One chance per eligible student. The mentor draws once after the contest ends.",
 };
 const date = (s: string) =>
-  new Date(s + "T00:00:00+08:00").toLocaleDateString("en-GB", {
+  new Date(s + "T00:00:00+08:00").toLocaleDateString(language() === "ms" ? "ms-MY" : "en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -33,12 +34,15 @@ function Countdown({ end }: { end: string }) {
   );
   return (
     <b>
-      {Math.floor(left / 86400)}d {Math.floor(left / 3600) % 24}h{" "}
-      {Math.floor(left / 60) % 60}m {left % 60}s
+      {Math.floor(left / 86400)}{t("d")} {Math.floor(left / 3600) % 24}{t("h")}{" "}
+      {Math.floor(left / 60) % 60}{t("m")} {left % 60}{t("s")}
     </b>
   );
 }
-const place = (n: number) => String(n) + (["", "st", "nd", "rd"][n] ?? "th");
+const place = (n: number) =>
+  language() === "ms"
+    ? "ke-" + n
+    : String(n) + (["", "st", "nd", "rd"][n] ?? "th");
 async function posterFile(file: File) {
   if (
     !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
@@ -70,28 +74,28 @@ function Poster({ src }: { src: string }) {
     <div className="a-poster">
       <button
         type="button"
-        aria-label="Open full contest poster"
+        aria-label={t("Open full contest poster")}
         onClick={() => dialog.current?.showModal()}
       >
         <img className="a-fill" src={src} alt="" aria-hidden="true" />
-        <img src={src} alt="Contest poster" />
-        <span>View full poster ↗</span>
+        <img src={src} alt={t("Contest poster")} />
+        <span>{t("View full poster ↗")}</span>
       </button>
       <dialog
         ref={dialog}
-        aria-label="Full contest poster"
+        aria-label={t("Full contest poster")}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current?.close();
         }}
       >
         <button
           type="button"
-          aria-label="Close poster"
+          aria-label={t("Close poster")}
           onClick={() => dialog.current?.close()}
         >
-          Close ×
+          {t("Close ×")}
         </button>
-        <img alt="Full contest poster" src={src} />
+        <img alt={t("Full contest poster")} src={src} />
       </dialog>
     </div>
   );
@@ -128,7 +132,7 @@ export default function Contest({
         const token = crypto.randomUUID();
         const bytes = p.picture.length;
         for (let offset = 0; offset < bytes; offset += 8000) {
-          report("Uploading " + Math.floor((offset * 100) / bytes) + "%");
+          report(t("Uploading") + " " + Math.floor((offset * 100) / bytes) + "%");
           const ack = await api("contest", {
             action: "upload",
             offset,
@@ -237,13 +241,13 @@ export default function Contest({
   };
   const score = (r: any) =>
     lucky
-      ? "Eligible"
+      ? t("Eligible")
       : c.category === "Consistency"
-        ? r.score + " days"
+        ? r.score + " " + t("days")
         : Number(r.score).toLocaleString("en-US", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 4,
-          }) + (c.category === "Total lots" ? " lots" : "%");
+          }) + (c.category === "Total lots" ? " " + t("lots") : "%");
   return (
     <div className="arena">
       <div className="a-tools">
@@ -257,12 +261,12 @@ export default function Contest({
               select("");
             }}
           >
-            {v}
+            {t(v)}
           </button>
         ))}
         <button
-          title="Refresh leaderboard"
-          aria-label="Refresh leaderboard"
+          title={t("Refresh leaderboard")}
+          aria-label={t("Refresh leaderboard")}
           disabled={busy || !!form}
           onClick={() => request()}
         >
@@ -271,18 +275,18 @@ export default function Contest({
         {manager && !form && today && (
           <button className="a-main" disabled={busy} onClick={() => start()}>
             <Plus size={16} />
-            Create contest
+            {t("Create contest")}
           </button>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       {form ? (
         <form className="a-panel" onSubmit={save}>
-          <h2>{form.id ? "Edit contest" : "Create contest"}</h2>
+          <h2>{form.id ? t("Edit contest") : t("Create contest")}</h2>
           <fieldset disabled={busy} className="a-inputs">
             <div className="fields">
               <label>
-                Contest name
+                {t("Contest name")}
                 <input
                   required
                   name="title"
@@ -292,15 +296,15 @@ export default function Contest({
                 />
               </label>
               <label>
-                Category
+                {t("Category")}
                 <select name="category" defaultValue={form.category}>
                   {Object.keys(metrics).map((x) => (
-                    <option key={x}>{x}</option>
+                    <option key={x} value={x}>{t(x)}</option>
                   ))}
                 </select>
               </label>
               <label>
-                Start date
+                {t("Start date")}
                 <input
                   required
                   name="starts"
@@ -309,7 +313,7 @@ export default function Contest({
                 />
               </label>
               <label>
-                End date
+                {t("End date")}
                 <input
                   required
                   name="ends"
@@ -318,7 +322,7 @@ export default function Contest({
                 />
               </label>
               <label>
-                Minimum trades
+                {t("Minimum trades")}
                 <input
                   name="minimum"
                   required
@@ -332,17 +336,17 @@ export default function Contest({
             <div className="a-awards">
               <h3>
                 <Gift size={18} />
-                Prize pool · {prizes.length}{" "}
-                {prizes.length === 1 ? "place" : "places"}
+                {t("Prize pool")} · {prizes.length}{" "}
+                {prizes.length === 1 ? t("place") : t("places")}
               </h3>
               {prizes.map((v, i) => (
                 <div key={i} className="a-award">
-                  <label htmlFor={"award" + i}>{place(i + 1)} place</label>
+                  <label htmlFor={"award" + i}>{t("{rank} place", { rank: place(i + 1) })}</label>
                   <input
                     id={"award" + i}
                     name={i === 0 ? "prize" : "prize" + (i + 1)}
                     maxLength={90}
-                    placeholder="Enter prize"
+                    placeholder={t("Enter prize")}
                     required
                     value={v}
                     onChange={(e) =>
@@ -354,7 +358,7 @@ export default function Contest({
                   {prizes.length > 1 && (
                     <button
                       type="button"
-                      aria-label={"Remove prize " + (i + 1)}
+                      aria-label={t("Remove prize {n}", { n: i + 1 })}
                       onClick={() =>
                         changePrizes(prizes.filter((_, j) => j !== i))
                       }
@@ -370,12 +374,12 @@ export default function Contest({
                   disabled={prizes.length >= 20}
                   onClick={() => changePrizes([...prizes, ""])}
                 >
-                  <Plus size={15} /> Add prize
+                  <Plus size={15} /> {t("Add prize")}
                 </button>
               </div>
             </div>
             <label>
-              Rules and prize details
+              {t("Rules and prize details")}
               <textarea
                 name="rules"
                 maxLength={600}
@@ -384,7 +388,7 @@ export default function Contest({
               />
             </label>
             <label>
-              Contest poster (1:1 recommended, optional, up to 5 MB)
+              {t("Contest poster (1:1 recommended, optional, up to 5 MB)")}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -409,15 +413,15 @@ export default function Contest({
               <div className="a-tools">
                 <Poster src={pic} />
                 <button type="button" onClick={() => image("")}>
-                  Remove poster
+                  {t("Remove poster")}
                 </button>
               </div>
             )}
             <p>
-              Dates include the full day in Malaysia.{" "}
+              {t("Dates include the full day in Malaysia.")}{" "}
               {demo
-                ? "Email notifications are simulated."
-                : "Creating a contest queues a student announcement."}
+                ? t("Email notifications are simulated.")
+                : t("Creating a contest queues a student announcement.")}
             </p>
             <div className="a-tools">
               <button
@@ -428,33 +432,33 @@ export default function Contest({
                   fail("");
                 }}
               >
-                Cancel
+                {t("Cancel")}
               </button>
               <button className="a-main" disabled={busy || loading}>
-                {progress || "Save contest"}
+                {t(progress) || t("Save contest")}
               </button>
             </div>
           </fieldset>
         </form>
       ) : !data ? (
-        <p>{busy ? "Loading contests…" : ""}</p>
+        <p>{busy ? t("Loading contests…") : ""}</p>
       ) : !c ? (
         <div className="a-panel a-empty">
           <Trophy size={46} />
-          <h2>{past ? "No winners yet." : "No contest at the moment."}</h2>
+          <h2>{past ? t("No winners yet.") : t("No contest at the moment.")}</h2>
           <p>
             {past
-              ? "Published results will appear here."
+              ? t("Published results will appear here.")
               : manager
-                ? "Create a contest to invite active students."
-                : "Your mentor will announce the next contest here."}
+                ? t("Create a contest to invite active students.")
+                : t("Your mentor will announce the next contest here.")}
           </p>
         </div>
       ) : (
         <>
           {items.length > 1 && (
             <label>
-              Choose contest
+              {t("Choose contest")}
               <select value={c.id} onChange={(e) => select(e.target.value)}>
                 {items.map((x: any) => (
                   <option value={x.id} key={x.id}>
@@ -468,13 +472,13 @@ export default function Contest({
             <div className="a-tag">
               <Trophy size={18} />
               {past
-                ? "Official result"
+                ? t("Official result")
                 : ended
-                  ? "Closed"
+                  ? t("Closed")
                   : upcoming
-                    ? "Upcoming"
-                    : "Active contest"}{" "}
-              · {c.category}
+                    ? t("Upcoming")
+                    : t("Active contest")}{" "}
+              · {t(c.category)}
             </div>
             <h2>{c.title}</h2>
             <div>
@@ -483,7 +487,7 @@ export default function Contest({
             {!past && !ended && (
               <div className="a-clock">
                 <Clock3 size={16} />
-                {upcoming ? "Starts in" : "Ends in"}{" "}
+                {upcoming ? t("Starts in") : t("Ends in")}{" "}
                 <Countdown end={upcoming ? c.starts : shift(c.ends, 1)} />
               </div>
             )}
@@ -494,31 +498,31 @@ export default function Contest({
                 <h3>
                   <Medal size={20} />
                   {lucky
-                    ? "Eligible students"
+                    ? t("Eligible students")
                     : past
-                      ? "Final ranking"
+                      ? t("Final ranking")
                       : ended
-                        ? "Ranking"
-                        : "Live ranking"}
+                        ? t("Ranking")
+                        : t("Live ranking")}
                 </h3>
                 <span>
                   {c.board.length}{" "}
-                  {c.board.length === 1 ? "participant" : "participants"} ·{" "}
-                  {awards.length} {awards.length === 1 ? "prize" : "prizes"}
+                  {c.board.length === 1 ? t("participant") : t("participants")} ·{" "}
+                  {awards.length} {awards.length === 1 ? t("prize") : t("prizes")}
                 </span>
               </div>
               {!manager && username && (
                 <div className="a-mine">
-                  <span>{lucky ? "My entry" : "My ranking"}</span>
+                  <span>{lucky ? t("My entry") : t("My ranking")}</span>
                   <b>
                     {myIndex === -1
-                      ? "Not qualified"
+                      ? t("Not qualified")
                       : lucky
                         ? past
                           ? myWin >= 0
-                            ? place(myWin + 1) + " prize"
-                            : "Not drawn"
-                          : "Eligible"
+                            ? t("{rank} prize", { rank: place(myWin + 1) })
+                            : t("Not drawn")
+                          : t("Eligible")
                         : "#" + (myIndex + 1)}
                   </b>
                 </div>
@@ -527,19 +531,19 @@ export default function Contest({
             {!c.board.length ? (
               <p>
                 {upcoming
-                  ? "Results appear when the contest starts."
-                  : "No eligible trades yet."}
+                  ? t("Results appear when the contest starts.")
+                  : t("No eligible trades yet.")}
               </p>
             ) : (
               <div className="scroll">
-                <table aria-label="Contest standings">
+                <table aria-label={t("Contest standings")}>
                   <thead>
                     <tr>
-                      {!lucky && <th>Rank</th>}
-                      <th>Student</th>
-                      <th>Trades</th>
-                      <th>{lucky ? "Status" : c.category}</th>
-                      {(!lucky || past) && <th>Prize</th>}
+                      {!lucky && <th>{t("Rank")}</th>}
+                      <th>{t("Student")}</th>
+                      <th>{t("Trades")}</th>
+                      <th>{lucky ? t("Status") : t(c.category)}</th>
+                      {(!lucky || past) && <th>{t("Prize")}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -559,14 +563,14 @@ export default function Contest({
                           )}
                           <td>
                             {r.handle}
-                            {mine && <small> You</small>}
+                            {mine && <small> {t("You")}</small>}
                           </td>
                           <td>{r.trades}</td>
                           <td>
                             {lucky && past
                               ? index < 0
-                                ? "Not drawn"
-                                : place(index + 1) + " prize"
+                                ? t("Not drawn")
+                                : t("{rank} prize", { rank: place(index + 1) })
                               : score(r)}
                           </td>
                           {(!lucky || past) && <td>{awards[index] ?? "—"}</td>}
@@ -579,12 +583,12 @@ export default function Contest({
             )}
             <p>
               {past
-                ? "Final results · Locked"
+                ? t("Final results · Locked")
                 : ended
-                  ? "Awaiting mentor review."
+                  ? t("Awaiting mentor review.")
                   : lucky
-                    ? "Each eligible student has one chance. The order shown is not a ranking."
-                    : "Provisional results · Refreshes every 30 seconds"}
+                    ? t("Each eligible student has one chance. The order shown is not a ranking.")
+                    : t("Provisional results · Refreshes every 30 seconds")}
             </p>
           </div>
           {poster && <Poster src={poster} />}
@@ -592,14 +596,14 @@ export default function Contest({
             <div className="a-panel">
               <h3>
                 <Gift size={18} />
-                {past ? "Past winners" : "Prize pool"}
+                {past ? t("Past winners") : t("Prize pool")}
               </h3>
               {awards.map((v, i) => (
                 <div className="a-tier" key={i}>
                   <b className={"a-rank a-rank" + (i + 1)}>{place(i + 1)}</b>
                   <div>
                     {past && (
-                      <strong>{winners[i]?.handle ?? "Unawarded"}</strong>
+                      <strong>{winners[i]?.handle ?? t("Unawarded")}</strong>
                     )}
                     <span>{v}</span>
                   </div>
@@ -607,13 +611,17 @@ export default function Contest({
               ))}
             </div>
             <div className="a-panel">
-              <h3>Contest rules</h3>
+              <h3>{t("Contest rules")}</h3>
               <p>
-                Active students qualify automatically with at least {c.minimum}{" "}
-                {Number(c.minimum) === 1 ? "trade" : "trades"} during the
-                contest. {metrics[c.category]}{" "}
+                {t(
+                  Number(c.minimum) === 1
+                    ? "Active students qualify automatically with at least {n} trade during the contest."
+                    : "Active students qualify automatically with at least {n} trades during the contest.",
+                  { n: c.minimum },
+                )}{" "}
+                {t(metrics[c.category])}{" "}
                 {!lucky &&
-                  "Ties go to more trades, then alphabetical username."}
+                  t("Ties go to more trades, then alphabetical username.")}
               </p>
               {c.rules && <p style={{ whiteSpace: "pre-wrap" }}>{c.rules}</p>}
             </div>
@@ -624,16 +632,16 @@ export default function Contest({
                 disabled={busy || (!!key && !poster)}
                 onClick={() => start(c)}
               >
-                Edit contest
+                {t("Edit contest")}
               </button>
               <button
                 disabled={busy}
                 onClick={() =>
-                  confirm("Delete this contest permanently?") &&
+                  confirm(t("Delete this contest permanently?")) &&
                   request({ action: "delete", id: c.id })
                 }
               >
-                Delete contest
+                {t("Delete contest")}
               </button>
               {ended && c.board.length > 0 && (
                 <button
@@ -641,18 +649,21 @@ export default function Contest({
                   disabled={busy}
                   onClick={() =>
                     confirm(
-                      "Publish " +
-                        Math.min(c.board.length, awards.length) +
-                        " winner(s) and lock the results? " +
+                      t("Publish {n} winner(s) and lock the results?", {
+                        n: Math.min(c.board.length, awards.length),
+                      }) +
+                        " " +
                         (awards.length > c.board.length
-                          ? "Remaining prizes will be unawarded. "
+                          ? t("Remaining prizes will be unawarded.") + " "
                           : "") +
-                        "This cannot be undone.",
+                        t("This cannot be undone."),
                     ) && request({ action: "finish", id: c.id })
                   }
                 >
-                  {(lucky ? "Draw winner" : "Publish winner") +
-                    (awards.length > 1 ? "s" : "")}
+                  {t(
+                    (lucky ? "Draw winner" : "Publish winner") +
+                      (awards.length > 1 ? "s" : ""),
+                  )}
                 </button>
               )}
             </div>
