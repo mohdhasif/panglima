@@ -1,4 +1,4 @@
-import { run } from "./push-cloud.mjs";
+import cloud, { run, startEmails } from "./push-cloud.mjs";
 import * as webpush from "web-push";
 import assert from "node:assert/strict";
 import { randomBytes, createECDH } from "node:crypto";
@@ -45,4 +45,45 @@ await run(
   },
 );
 assert.ok(verified);
+
+// The email workflow starts every ten minutes, and only with a GitHub token.
+const at = (minute) => Date.UTC(2027, 0, 2, 3, minute);
+let calls = 0;
+const github = (status) => async (url, opts) => {
+  calls++;
+  assert.equal(
+    url,
+    "https://api.github.com/repos/mohdhasif/panglima/actions/workflows/worker.yml/dispatches",
+  );
+  assert.equal(opts.headers.Authorization, "Bearer gh");
+  assert.deepEqual(JSON.parse(opts.body), { ref: "main" });
+  return new Response(null, { status });
+};
+const env = { GITHUB_TOKEN: "gh" };
+assert.equal(await startEmails({}, at(10), github(204)), false);
+assert.equal(await startEmails(env, at(11), github(204)), false);
+assert.equal(calls, 0);
+let starts = 0;
+for (let m = 0; m < 60; m++) starts += await startEmails(env, at(m), github(204));
+assert.equal(starts, 6);
+await assert.rejects(startEmails(env, at(0), github(401)), /Email workflow 401/);
+// An expired GitHub token is reported, but push notifications still go out.
+const real = globalThis.fetch;
+let ticks = 0;
+globalThis.fetch = async (url) => {
+  if (String(url).includes("supabase.co")) {
+    ticks++;
+    return Response.json([]);
+  }
+  return new Response(null, { status: 401 });
+};
+await assert.rejects(
+  cloud.scheduled(
+    { scheduledTime: at(20) },
+    { TOKEN: "fixture", PRIVATE: k.privateKey, PUBLIC: k.publicKey, GITHUB_TOKEN: "gh" },
+  ),
+  /Scheduled work failed/,
+);
+globalThis.fetch = real;
+assert.equal(ticks, 1);
 console.log("PASS mock transport and payloads");

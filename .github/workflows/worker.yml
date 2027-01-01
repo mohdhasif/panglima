@@ -1,9 +1,10 @@
 name: Pang Lima worker
 on:
-  # Every hour, away from the busy start of the hour when GitHub delays or drops
-  # runs. Notices are de-duplicated, so repeat runs send nothing new.
+  # The Cloudflare cron in push-cloud.mjs starts this every ten minutes.
+  # This schedule is a fallback: GitHub starts it hours late or drops it. Notices
+  # are de-duplicated, so repeat runs send nothing new.
   schedule:
-    - cron: "17 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 permissions:
   contents: read

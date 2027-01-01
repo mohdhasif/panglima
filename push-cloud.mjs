@@ -77,8 +77,39 @@ export async function run(env, request = fetch) {
     results.map((r) => r.status),
   );
 }
+// GitHub starts its own schedule hours late, so this cron starts the email
+// workflow every ten minutes. GITHUB_TOKEN is a fine-grained token that can only
+// run this repository's Actions.
+export async function startEmails(env, time, request = fetch) {
+  if (!env.GITHUB_TOKEN || new Date(time).getUTCMinutes() % 10) return false;
+  const started = await request(
+    "https://api.github.com/repos/mohdhasif/panglima/actions/workflows/worker.yml/dispatches",
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: "Bearer " + env.GITHUB_TOKEN,
+        "Content-Type": "application/json",
+        "User-Agent": "cloudflare-worker",
+      },
+      body: JSON.stringify({ ref: "main" }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!started.ok) throw Error("Email workflow " + started.status);
+  console.log("Email workflow started");
+  return true;
+}
 export default {
-  async scheduled(_event, env) {
-    await run(env);
+  async scheduled(event, env) {
+    // A problem with one must not stop the other.
+    const results = await Promise.allSettled([
+      run(env),
+      startEmails(env, event.scheduledTime),
+    ]);
+    const failed = results.filter((r) => r.status === "rejected");
+    for (const r of failed) console.error(r.reason?.message);
+    if (failed.length) throw Error("Scheduled work failed");
   },
 };
